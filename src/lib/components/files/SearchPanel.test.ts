@@ -5,7 +5,11 @@ import { render } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { tick } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SearchMatch } from "#lib/services/file-service";
+import type {
+	NameMatch,
+	SearchMatch,
+	SearchResults,
+} from "#lib/services/file-service";
 
 const searchInFiles = vi.fn();
 vi.mock("#lib/services/file-service", async (importOriginal) => ({
@@ -30,6 +34,10 @@ function match(
 		matchEnd: 11,
 		...overrides,
 	};
+}
+
+function found(matches: SearchMatch[], names: NameMatch[] = []): SearchResults {
+	return { names, matches };
 }
 
 function mount(props: Record<string, unknown> = {}) {
@@ -75,7 +83,7 @@ beforeEach(() => {
 	vi.useFakeTimers();
 	user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 	searchInFiles.mockReset();
-	searchInFiles.mockResolvedValue([]);
+	searchInFiles.mockResolvedValue(found([]));
 });
 
 afterEach(() => {
@@ -131,7 +139,9 @@ describe("SearchPanel", () => {
 
 		/** The editor's minimap paints these, so every hit is handed up as it lands. */
 		it("reports the hits it found, then clears them when it closes", async () => {
-			searchInFiles.mockResolvedValue([match("a.ts", 3), match("b.ts", 7)]);
+			searchInFiles.mockResolvedValue(
+				found([match("a.ts", 3), match("b.ts", 7)]),
+			);
 			const { onResults, rerender } = mount();
 			await search("value");
 			expect(onResults).toHaveBeenLastCalledWith([
@@ -145,10 +155,10 @@ describe("SearchPanel", () => {
 
 		/** A slow answer for a query the user has moved past must not land. */
 		it("drops an answer that arrives after the query moved on", async () => {
-			const pending: ((v: SearchMatch[]) => void)[] = [];
+			const pending: ((v: SearchResults) => void)[] = [];
 			searchInFiles.mockImplementation(
 				() =>
-					new Promise<SearchMatch[]>((resolve) => {
+					new Promise<SearchResults>((resolve) => {
 						pending.push(resolve);
 					}),
 			);
@@ -158,10 +168,10 @@ describe("SearchPanel", () => {
 			await search("second");
 			expect(pending).toHaveLength(2);
 
-			pending[1]([match("b.ts", 1)]);
+			pending[1](found([match("b.ts", 1)]));
 			await vi.advanceTimersByTimeAsync(0);
 			await tick();
-			pending[0]([match("a.ts", 1)]);
+			pending[0](found([match("a.ts", 1)]));
 			await vi.advanceTimersByTimeAsync(0);
 			await tick();
 			expect(groupNames()).toEqual(["b.ts"]);
@@ -214,11 +224,13 @@ describe("SearchPanel", () => {
 
 	describe("the results", () => {
 		beforeEach(() => {
-			searchInFiles.mockResolvedValue([
-				match("src/a.ts", 3),
-				match("src/a.ts", 9),
-				match("src/b.ts", 1),
-			]);
+			searchInFiles.mockResolvedValue(
+				found([
+					match("src/a.ts", 3),
+					match("src/a.ts", 9),
+					match("src/b.ts", 1),
+				]),
+			);
 		});
 
 		it("groups the matches by the file they are in", async () => {
@@ -272,6 +284,37 @@ describe("SearchPanel", () => {
 		});
 	});
 
+	describe("the files found by their name", () => {
+		const nameHit = (path: string, matchStart: number, matchEnd: number) => ({
+			path,
+			matchStart,
+			matchEnd,
+		});
+
+		it("opens a file found by its name alone from its header", async () => {
+			searchInFiles.mockResolvedValue(
+				found([], [nameHit("src/value.ts", 0, 5)]),
+			);
+			const { onOpen } = mount();
+			await search("value");
+			expect(groups()[0].querySelector(".result-count")).toBeNull();
+			await user.click(groups()[0]);
+			expect(onOpen).toHaveBeenCalledWith("src/value.ts", 1, 1);
+		});
+
+		it("counts them in the summary but never hands them to the minimap", async () => {
+			searchInFiles.mockResolvedValue(
+				found([match("a.ts", 3)], [nameHit("value.ts", 0, 5)]),
+			);
+			const { onResults } = mount();
+			await search("value");
+			expect(summary()).toMatch(/2/);
+			expect(onResults).toHaveBeenLastCalledWith([
+				expect.objectContaining({ path: "a.ts", line: 3 }),
+			]);
+		});
+	});
+
 	describe("highlighting the match inside its line", () => {
 		const parts = () => [
 			document.querySelector(".result-pre")?.textContent,
@@ -280,13 +323,15 @@ describe("SearchPanel", () => {
 		];
 
 		it("splits the line around what matched", async () => {
-			searchInFiles.mockResolvedValue([
-				match("a.ts", 1, {
-					text: "const value = 1;",
-					matchStart: 6,
-					matchEnd: 11,
-				}),
-			]);
+			searchInFiles.mockResolvedValue(
+				found([
+					match("a.ts", 1, {
+						text: "const value = 1;",
+						matchStart: 6,
+						matchEnd: 11,
+					}),
+				]),
+			);
 			mount();
 			await search("value");
 			expect(parts()).toEqual(["const ", "value", " = 1;"]);
@@ -297,22 +342,26 @@ describe("SearchPanel", () => {
 		 * gave shift by exactly what was trimmed.
 		 */
 		it("keeps the highlight aligned once the indentation is trimmed", async () => {
-			searchInFiles.mockResolvedValue([
-				match("a.ts", 1, {
-					text: "      const value = 1;",
-					matchStart: 12,
-					matchEnd: 17,
-				}),
-			]);
+			searchInFiles.mockResolvedValue(
+				found([
+					match("a.ts", 1, {
+						text: "      const value = 1;",
+						matchStart: 12,
+						matchEnd: 17,
+					}),
+				]),
+			);
 			mount();
 			await search("value");
 			expect(parts()).toEqual(["const ", "value", " = 1;"]);
 		});
 
 		it("shows a match at the very start of a line", async () => {
-			searchInFiles.mockResolvedValue([
-				match("a.ts", 1, { text: "value = 1;", matchStart: 0, matchEnd: 5 }),
-			]);
+			searchInFiles.mockResolvedValue(
+				found([
+					match("a.ts", 1, { text: "value = 1;", matchStart: 0, matchEnd: 5 }),
+				]),
+			);
 			mount();
 			await search("value");
 			expect(parts()).toEqual(["", "value", " = 1;"]);
@@ -377,7 +426,7 @@ describe("SearchPanel", () => {
 	describe("changing worktree", () => {
 		/** Each worktree keeps its own search rather than inheriting the last one. */
 		it("clears the results of the previous worktree", async () => {
-			searchInFiles.mockResolvedValue([match("a.ts", 1)]);
+			searchInFiles.mockResolvedValue(found([match("a.ts", 1)]));
 			const { rerender } = mount();
 			await search("value");
 			expect(groups()).toHaveLength(1);

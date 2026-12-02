@@ -627,6 +627,31 @@ pub struct SearchMatch {
     pub match_end: u32,
 }
 
+/// A file whose name matches the query, with UTF-16 offsets of the match inside
+/// its name, the unit the frontend slices strings in.
+#[derive(Serialize)]
+pub struct NameMatch {
+    pub path: String,
+    #[serde(rename = "matchStart")]
+    pub match_start: u32,
+    #[serde(rename = "matchEnd")]
+    pub match_end: u32,
+}
+
+/// What a search found: the files named after the query, then the lines holding it.
+#[derive(Serialize, Default)]
+pub struct SearchResults {
+    pub names: Vec<NameMatch>,
+    pub matches: Vec<SearchMatch>,
+}
+
+fn match_name<M: Matcher>(matcher: &M, rel: &str) -> Option<NameMatch> {
+    let name = rel.rsplit(['/', '\\']).next().unwrap_or(rel);
+    let m = matcher.find(name.as_bytes()).ok().flatten().filter(|m| m.end() > m.start())?;
+    let utf16 = |end: usize| name[..end].encode_utf16().count() as u32;
+    Some(NameMatch { path: rel.to_string(), match_start: utf16(m.start()), match_end: utf16(m.end()) })
+}
+
 /// Collects every match on a line, sharing the global result cap across walker threads.
 struct MatchSink<'a, M: Matcher> {
     matcher: &'a M,
@@ -638,17 +663,18 @@ struct MatchSink<'a, M: Matcher> {
 /// Merges a walker thread's buffer into the shared list when the thread ends,
 /// whichever way it ends - the walk running out of entries, or the cap quitting it.
 struct ThreadResults {
-    local: Vec<SearchMatch>,
-    collected: Arc<Mutex<Vec<Vec<SearchMatch>>>>,
+    local: SearchResults,
+    collected: Arc<Mutex<SearchResults>>,
 }
 
 impl Drop for ThreadResults {
     fn drop(&mut self) {
-        if self.local.is_empty() {
+        if self.local.names.is_empty() && self.local.matches.is_empty() {
             return;
         }
         if let Ok(mut all) = self.collected.lock() {
-            all.push(std::mem::take(&mut self.local));
+            all.names.append(&mut self.local.names);
+            all.matches.append(&mut self.local.matches);
         }
     }
 }
@@ -688,8 +714,9 @@ impl<'a, M: Matcher> Sink for MatchSink<'a, M> {
 }
 
 #[tauri::command]
-/// Content search across the tree, run on a blocking thread. `include_glob` and
-/// `exclude_glob` are comma-separated; results are capped at 2000 and sorted by path and position.
+/// File name and content search across the tree, run on a blocking thread.
+/// `include_glob` and `exclude_glob` are comma-separated; name and line hits share
+/// a cap of 2000 and are sorted by path and position.
 pub async fn search_in_files(
     root: String,
     query: String,
@@ -697,9 +724,9 @@ pub async fn search_in_files(
     is_regex: bool,
     include_glob: String,
     exclude_glob: String,
-) -> Result<Vec<SearchMatch>, String> {
+) -> Result<SearchResults, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        if query.trim().is_empty() { return Ok(vec![]); }
+        if query.trim().is_empty() { return Ok(SearchResults::default()); }
         let expanded = shellexpand::tilde(&root).into_owned();
         let root_path = PathBuf::from(&expanded);
 
@@ -730,7 +757,7 @@ pub async fn search_in_files(
         // Each walker thread fills its own buffer and merges once at the end: a
         // shared Mutex locked per match had every thread contending on a hot
         // search, which cost more than the walk itself.
-        let collected: Arc<Mutex<Vec<Vec<SearchMatch>>>> = Arc::new(Mutex::new(Vec::new()));
+        let collected: Arc<Mutex<SearchResults>> = Arc::new(Mutex::new(SearchResults::default()));
         let count = Arc::new(AtomicUsize::new(0));
 
         WalkBuilder::new(&root_path)
@@ -741,7 +768,7 @@ pub async fn search_in_files(
                 let collected = Arc::clone(&collected);
                 let count = Arc::clone(&count);
                 let root_path = root_path.clone();
-                let mut buffer = ThreadResults { local: Vec::new(), collected };
+                let mut buffer = ThreadResults { local: SearchResults::default(), collected };
                 // Built once per thread rather than once per file.
                 let mut searcher = SearcherBuilder::new()
                     .binary_detection(BinaryDetection::quit(0))
@@ -758,7 +785,13 @@ pub async fn search_in_files(
                     }
                     let path = entry.path();
                     let rel = path.strip_prefix(&root_path).unwrap_or(path).to_string_lossy().into_owned();
-                    let sink = MatchSink { matcher: matcher.as_ref(), rel: &rel, results: &mut buffer.local, count: &count };
+                    if let Some(hit) = match_name(matcher.as_ref(), &rel) {
+                        if count.fetch_add(1, Ordering::Relaxed) >= SEARCH_RESULT_CAP {
+                            return WalkState::Quit;
+                        }
+                        buffer.local.names.push(hit);
+                    }
+                    let sink = MatchSink { matcher: matcher.as_ref(), rel: &rel, results: &mut buffer.local.matches, count: &count };
                     let _ = searcher.search_path(matcher.as_ref(), path, sink);
                     if count.load(Ordering::Relaxed) >= SEARCH_RESULT_CAP {
                         WalkState::Quit
@@ -768,14 +801,12 @@ pub async fn search_in_files(
                 })
             });
 
-        let mut results: Vec<SearchMatch> = Arc::try_unwrap(collected)
+        let mut results = Arc::try_unwrap(collected)
             .map(|m| m.into_inner().unwrap())
-            .unwrap_or_default()
-            .into_iter()
-            .flatten()
-            .collect();
-        results.sort_by(|a, b| a.path.cmp(&b.path).then(a.line.cmp(&b.line)).then(a.col.cmp(&b.col)));
-        results.truncate(SEARCH_RESULT_CAP);
+            .unwrap_or_default();
+        results.names.sort_by(|a, b| a.path.cmp(&b.path));
+        results.matches.sort_by(|a, b| a.path.cmp(&b.path).then(a.line.cmp(&b.line)).then(a.col.cmp(&b.col)));
+        results.matches.truncate(SEARCH_RESULT_CAP.saturating_sub(results.names.len()));
         Ok(results)
     })
     .await
@@ -1145,4 +1176,61 @@ mod tests {
 
         assert!(tauri::async_runtime::block_on(rename_path(from, to)).is_err());
     }
+}
+
+#[cfg(test)]
+mod search_tests {
+    use super::*;
+
+    fn tree(files: &[(&str, &str)]) -> PathBuf {
+        static N: AtomicUsize = AtomicUsize::new(0);
+        let root = std::env::temp_dir().join(format!(
+            "cairn-search-{}-{}",
+            std::process::id(),
+            N.fetch_add(1, Ordering::SeqCst)
+        ));
+        let _ = fs::remove_dir_all(&root);
+        for (rel, content) in files {
+            let path = root.join(rel);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, content).unwrap();
+        }
+        root
+    }
+
+    async fn search(root: &Path, query: &str, case_sensitive: bool) -> SearchResults {
+        search_in_files(root.to_string_lossy().into(), query.into(), case_sensitive, false, String::new(), String::new())
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn finds_files_by_name_as_well_as_by_content() {
+        let root = tree(&[
+            ("src/SearchPanel.svelte", "<div></div>"),
+            ("src/other.ts", "import SearchPanel from './x';"),
+            ("docs/readme.md", "nothing here"),
+        ]);
+
+        let out = search(&root, "searchpanel", false).await;
+
+        let names: Vec<_> = out.names.iter().map(|n| (n.path.as_str(), n.match_start, n.match_end)).collect();
+        assert_eq!(names, [("src/SearchPanel.svelte", 0, 11)]);
+        let lines: Vec<_> = out.matches.iter().map(|m| (m.path.as_str(), m.line)).collect();
+        assert_eq!(lines, [("src/other.ts", 1)]);
+        let _ = fs::remove_dir_all(root);
+    }
+
+
+    #[tokio::test]
+    async fn name_offsets_count_utf16_units() {
+        let root = tree(&[("été-notes.md", "")]);
+
+        let out = search(&root, "notes", true).await;
+
+        assert_eq!(out.names.len(), 1);
+        assert_eq!((out.names[0].match_start, out.names[0].match_end), (4, 9));
+        let _ = fs::remove_dir_all(root);
+    }
+
 }

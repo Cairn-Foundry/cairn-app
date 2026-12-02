@@ -1,5 +1,22 @@
 [
 	{
+		"version": "1.2.1",
+		"date": "",
+		"summary": {
+			"en": "Search in files finds files by their name too.",
+			"fr": "La recherche dans les fichiers trouve aussi les fichiers par leur nom."
+		},
+		"changes": [
+			{
+				"kind": "added",
+				"text": {
+					"en": "Search in files also matches file names. Files whose name holds the query are listed first, the matching part highlighted, and a click on one opens it; a file that also matches inside keeps its lines under the same header.",
+					"fr": "La recherche dans les fichiers porte aussi sur leur nom. Les fichiers dont le nom contient la recherche sont listés en premier, la partie trouvée surlignée, et un clic ouvre le fichier ; un fichier qui correspond aussi par son contenu garde ses lignes sous le même en-tête."
+				}
+			}
+		]
+	},
+	{
 		"version": "1.2.0",
 		"date": "2026-11-23",
 		"summary": {
