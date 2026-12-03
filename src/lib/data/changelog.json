@@ -1,5 +1,22 @@
 [
 	{
+		"version": "1.2.1",
+		"date": "",
+		"summary": {
+			"en": "The Git graph shows the latest commits of every branch at the top.",
+			"fr": "Le graphe Git affiche en haut les derniers commits de chaque branche."
+		},
+		"changes": [
+			{
+				"kind": "fixed",
+				"text": {
+					"en": "The Git graph lists commits by date across branches, so a recent branch tip such as develop is no longer pushed far down below the long history of another branch.",
+					"fr": "Le graphe Git classe les commits par date, toutes branches confondues : le dernier commit d'une branche récente comme develop n'est plus relégué loin sous le long historique d'une autre branche."
+				}
+			}
+		]
+	},
+	{
 		"version": "1.2.0",
 		"date": "2026-11-23",
 		"summary": {
