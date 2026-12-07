@@ -19,6 +19,7 @@
   import { formatDateTimeFull, relativeTime } from '#lib/utils/format';
   import { SEARCH_DEBOUNCE_MS } from '#lib/utils/timing';
   import { reusablePrefix } from '#lib/utils/git/graph-cache';
+  import { trunkLanes } from '#lib/utils/git/graph-trunks';
   import { spliceStashes, stashIndexOf } from '#lib/utils/git/graph-stashes';
   import { virtualWindow } from '#lib/utils/virtual-window';
   import { clickOutside } from '#lib/utils/click-outside';
@@ -302,7 +303,29 @@
    * again. Only ever reused when the new list starts with the rows already
    * computed; any other change (a search, a refresh) starts over.
    */
-  let laneCache: { rows: GraphRow[]; lanes: (LaneState | null)[]; colorIdx: number } | null = null;
+  let laneCache: { rows: GraphRow[]; lanes: (LaneState | null)[]; state: LayoutState } | null = null;
+
+  /**
+   * `trunks` maps the tip of the checked-out branch to the first lane, which
+   * stays `reserved` for it until its line ends, so a newer branch never
+   * pushes it aside. `started` holds the reserved lanes
+   * already drawn.
+   */
+  interface LayoutState {
+    colorIdx: number;
+    trunks: Map<string, number>;
+    reserved: Set<number>;
+    started: Set<number>;
+  }
+
+  function cloneState(s: LayoutState): LayoutState {
+    return { colorIdx: s.colorIdx, trunks: s.trunks, reserved: new Set(s.reserved), started: new Set(s.started) };
+  }
+
+  function freshState(commits: GitGraphCommit[]): LayoutState {
+    const trunks = trunkLanes(commits);
+    return { colorIdx: 0, trunks, reserved: new Set(trunks.values()), started: new Set() };
+  }
 
   /**
    * What the cache compares a laid-out row against. The refs belong in it as
@@ -325,11 +348,11 @@
 
     const from = cached && keep > 0 ? cached.rows : [];
     const lanes = cached && keep > 0 ? cached.lanes.map(l => l ? { ...l } : null) : [];
-    const state = { colorIdx: cached && keep > 0 ? cached.colorIdx : 0 };
+    const state = cached && keep > 0 ? cloneState(cached.state) : freshState(commits);
     const fresh = computeGraph(commits.slice(from.length), lanes, state);
     const rows = from.length > 0 ? [...from, ...fresh] : fresh;
 
-    laneCache = { rows, lanes: lanes.map(l => l ? { ...l } : null), colorIdx: state.colorIdx };
+    laneCache = { rows, lanes: lanes.map(l => l ? { ...l } : null), state: cloneState(state) };
     return rows;
   }
 
@@ -338,7 +361,25 @@
    * emits the paths crossing its row. `lanes` and `state` are carried in and
    * mutated, so a later call can continue the same layout.
    */
-  function computeGraph(commits: GitGraphCommit[], lanes: (LaneState | null)[], state: { colorIdx: number }): GraphRow[] {
+  function computeGraph(commits: GitGraphCommit[], lanes: (LaneState | null)[], state: LayoutState): GraphRow[] {
+    const freeSlot = (): number => {
+      let i = lanes.findIndex((l, idx) => l === null && !state.reserved.has(idx));
+      if (i !== -1) return i;
+      i = lanes.length;
+      while (state.reserved.has(i)) i++;
+      return i;
+    };
+    const place = (slot: number, lane: LaneState | null) => {
+      while (lanes.length <= slot) lanes.push(null);
+      lanes[slot] = lane;
+    };
+    const unclaimedTrunk = (hash: string): number | undefined => {
+      const slot = state.trunks.get(hash);
+      return slot !== undefined && state.reserved.has(slot) && !state.started.has(slot) && (lanes[slot] ?? null) === null
+        ? slot
+        : undefined;
+    };
+
     return commits.map(commit => {
       const above = lanes.map(l => l ? { ...l } : null);
       const tracking = above
@@ -349,15 +390,25 @@
       let myColor: string;
       let myBranch: string | undefined;
 
-      if (tracking.length > 0) {
+      const trunkSlot = unclaimedTrunk(commit.hash);
+      const trunkTracking = tracking.find(({ i }) => state.reserved.has(i));
+
+      if (trunkSlot !== undefined) {
+        myLane = trunkSlot;
+        myColor = PALETTE[state.colorIdx++ % PALETTE.length];
+      } else if (trunkTracking) {
+        myLane  = trunkTracking.i;
+        myColor = trunkTracking.l!.color;
+        myBranch = trunkTracking.l!.branch;
+      } else if (tracking.length > 0) {
         myLane  = tracking[0].i;
         myColor = tracking[0].l!.color;
         myBranch = tracking[0].l!.branch;
       } else {
-        myLane = lanes.findIndex(l => l === null);
-        if (myLane === -1) { myLane = lanes.length; lanes.push(null); }
+        myLane = freeSlot();
         myColor = PALETTE[state.colorIdx++ % PALETTE.length];
       }
+      if (state.reserved.has(myLane)) state.started.add(myLane);
 
       const ownBranch = branchLabelForCommit(commit);
       if (ownBranch) myBranch = ownBranch;
@@ -365,15 +416,20 @@
       for (const { i } of tracking) lanes[i] = null;
 
       if (commit.parents.length > 0) {
-        lanes[myLane] = { targetHash: commit.parents[0], color: myColor, branch: myBranch };
+        place(myLane, { targetHash: commit.parents[0], color: myColor, branch: myBranch });
       }
 
       for (let pi = 1; pi < commit.parents.length; pi++) {
         const ph = commit.parents[pi];
         if (lanes.some(l => l?.targetHash === ph)) continue;
-        let slot = lanes.findIndex(l => l === null);
-        if (slot === -1) { slot = lanes.length; lanes.push(null); }
-        lanes[slot] = { targetHash: ph, color: PALETTE[state.colorIdx++ % PALETTE.length], branch: mergedBranchLabel(commit.message) };
+        const trunk = unclaimedTrunk(ph);
+        const slot = trunk ?? freeSlot();
+        if (trunk !== undefined) state.started.add(trunk);
+        place(slot, { targetHash: ph, color: PALETTE[state.colorIdx++ % PALETTE.length], branch: mergedBranchLabel(commit.message) });
+      }
+
+      for (const r of state.started) {
+        if ((lanes[r] ?? null) === null) { state.reserved.delete(r); state.started.delete(r); }
       }
 
       while (lanes.length > 0 && lanes[lanes.length - 1] === null) lanes.pop();

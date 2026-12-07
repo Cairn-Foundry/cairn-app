@@ -3,15 +3,15 @@
 		"version": "1.2.1",
 		"date": "",
 		"summary": {
-			"en": "The Git graph shows the latest commits of every branch at the top.",
-			"fr": "Le graphe Git affiche en haut les derniers commits de chaque branche."
+			"en": "The Git graph shows the latest commits of every branch at the top, and keeps the checked-out branch on the left.",
+			"fr": "Le graphe Git affiche en haut les derniers commits de chaque branche et garde la branche checkout à gauche."
 		},
 		"changes": [
 			{
 				"kind": "fixed",
 				"text": {
-					"en": "The Git graph lists commits by date across branches, so a recent branch tip such as develop is no longer pushed far down below the long history of another branch.",
-					"fr": "Le graphe Git classe les commits par date, toutes branches confondues : le dernier commit d'une branche récente comme develop n'est plus relégué loin sous le long historique d'une autre branche."
+					"en": "The Git graph lists commits by date across branches, so a recent branch tip such as develop is no longer pushed far down below the long history of another branch. The checked-out branch keeps the first lane, and newer branches open to its right instead of pushing it aside.",
+					"fr": "Le graphe Git classe les commits par date, toutes branches confondues : le dernier commit d'une branche récente comme develop n'est plus relégué loin sous le long historique d'une autre branche. La branche checkout garde la première lane, et les branches plus récentes s'ouvrent à sa droite au lieu de la repousser."
 				}
 			}
 		]
