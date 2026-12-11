@@ -305,6 +305,10 @@ export function createFakeBackend(seed: Partial<FakeWorld> = {}): FakeBackend {
 		git_blame_file: () => [],
 		git_get_identity: () => ({ name: "tester", email: "tester@example.com" }),
 
+		// No worktree of the fake world is ever unclaimed: every one of them was
+		// made by `create_instance`, which records its instance in the same breath.
+		list_unclaimed_worktrees: () => [],
+
 		// The create args travel nested under `args`, not spread flat.
 		create_instance: (a) => {
 			const args = a.args as {

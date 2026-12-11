@@ -38,6 +38,12 @@ vi.mock("#lib/stores/instance", () => ({
 	instances: { subscribe: instancesStore.subscribe },
 }));
 
+const listUnclaimedWorktrees = vi.fn();
+vi.mock("#lib/services/instance-service", async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	listUnclaimedWorktrees: (...a: unknown[]) => listUnclaimedWorktrees(...a),
+}));
+
 const activateInstance = vi.fn();
 vi.mock("#lib/stores/project", async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
@@ -63,6 +69,10 @@ const names = () =>
 const search = () =>
 	document.querySelector(".branch-menu-search input") as HTMLInputElement;
 const inUseModal = () => document.querySelector(".modal");
+const footButton = (label: string) =>
+	Array.from(
+		document.querySelectorAll<HTMLButtonElement>(".modal-foot .btn"),
+	).find((b) => b.textContent?.includes(label)) as HTMLButtonElement;
 const empty = () => document.querySelector(".branch-menu-empty");
 const createEntry = () =>
 	document.querySelector<HTMLButtonElement>(".branch-menu-create");
@@ -79,6 +89,7 @@ beforeEach(() => {
 	pushStash.mockReset().mockResolvedValue(undefined);
 	createBranch.mockReset().mockResolvedValue(undefined);
 	activateInstance.mockReset();
+	listUnclaimedWorktrees.mockReset().mockResolvedValue([]);
 	gitState.set({
 		currentBranch: "main",
 		branches: ["main", "feature/login", "develop"],
@@ -273,8 +284,11 @@ describe("BranchSwitcher", () => {
 			).toBeGreaterThan(1);
 		});
 
-		/** An unknown worktree has no instance to open, so none is offered. */
-		it("offers no instance when no known worktree holds the branch", async () => {
+		/**
+		 * An unknown worktree has no instance to open, so the way in is to adopt
+		 * it - and the forced checkout stays available either way.
+		 */
+		it("offers to adopt an unknown worktree instead of an instance", async () => {
 			instancesStore.set([]);
 			checkoutBranch.mockRejectedValue(
 				gitFailure(
@@ -287,8 +301,10 @@ describe("BranchSwitcher", () => {
 				items().find((i) => i.textContent?.includes("develop")) as HTMLElement,
 			);
 			await settle();
-			expect(inUseModal()).not.toBeNull();
-			expect(document.querySelectorAll(".modal-foot .btn")).toHaveLength(1);
+			expect(inUseModal()?.textContent).toContain("/somewhere/else");
+			expect(footButton("Adopt the worktree")).toBeDefined();
+			expect(footButton("Open the instance")).toBeUndefined();
+			expect(footButton("Check out anyway")).toBeDefined();
 		});
 
 		it("offers to stash when the worktree is dirty", async () => {
@@ -324,6 +340,98 @@ describe("BranchSwitcher", () => {
 			await userEvent.click(items()[1]);
 			await settle();
 			expect(trigger().disabled).toBe(false);
+		});
+	});
+
+	/**
+	 * What the branch list already knows must not be learned from a failure: a
+	 * held branch leads to its holder on click, without a doomed checkout.
+	 */
+	describe("a branch another worktree already holds", () => {
+		it("marks it in the list and opens the modal without a checkout", async () => {
+			instancesStore.set([instance("develop", "p1", { branch: "develop" })]);
+			render(BranchSwitcher, {});
+			await userEvent.click(trigger());
+			await settle();
+			const row = items().find((i) =>
+				i.textContent?.includes("develop"),
+			) as HTMLElement;
+			expect(row.querySelector(".branch-held")).not.toBeNull();
+			await userEvent.click(row);
+			await settle();
+			expect(checkoutBranch).not.toHaveBeenCalled();
+			expect(footButton("Open the instance")).toBeDefined();
+		});
+
+		it("never marks the branch of the worktree doing the asking", async () => {
+			instancesStore.set([
+				instance("base", "p1", {
+					branch: "develop",
+					worktreePath: "/repos/p1",
+				}),
+			]);
+			render(BranchSwitcher, {});
+			await userEvent.click(trigger());
+			await settle();
+			const row = items().find((i) =>
+				i.textContent?.includes("develop"),
+			) as HTMLElement;
+			expect(row.querySelector(".branch-held")).toBeNull();
+		});
+
+		it("asks the holder's worktree be adopted, for the window to open", async () => {
+			listUnclaimedWorktrees.mockResolvedValue([
+				{ path: "/elsewhere/develop", branch: "develop" },
+			]);
+			const adopted = vi.fn();
+			render(BranchSwitcher, {
+				events: { adoptWorktree: (e: CustomEvent) => adopted(e.detail) },
+			});
+			await userEvent.click(trigger());
+			await settle();
+			await userEvent.click(
+				items().find((i) => i.textContent?.includes("develop")) as HTMLElement,
+			);
+			await settle();
+			await userEvent.click(footButton("Adopt the worktree"));
+			expect(adopted).toHaveBeenCalledWith({ worktree: "/elsewhere/develop" });
+			expect(inUseModal()).toBeNull();
+		});
+
+		/** A remote branch is checked out locally, so its local name is what counts. */
+		it("routes a remote branch by the local name it checks out as", async () => {
+			gitState.set({
+				currentBranch: "main",
+				branches: ["main"],
+				remoteBranches: ["origin/release"],
+			});
+			instancesStore.set([instance("r", "p1", { branch: "release" })]);
+			render(BranchSwitcher, {});
+			await userEvent.click(trigger());
+			await settle();
+			await userEvent.click(
+				items().find((i) =>
+					i.textContent?.includes("origin/release"),
+				) as HTMLElement,
+			);
+			await settle();
+			expect(checkoutBranch).not.toHaveBeenCalled();
+			expect(footButton("Open the instance")).toBeDefined();
+		});
+
+		it("checks out anyway on request, telling git to ignore the holder", async () => {
+			instancesStore.set([instance("develop", "p1", { branch: "develop" })]);
+			render(BranchSwitcher, {});
+			await userEvent.click(trigger());
+			await settle();
+			await userEvent.click(
+				items().find((i) => i.textContent?.includes("develop")) as HTMLElement,
+			);
+			await settle();
+			await userEvent.click(footButton("Check out anyway"));
+			await settle();
+			expect(checkoutBranch).toHaveBeenCalledWith("develop", true);
+			expect(inUseModal()).toBeNull();
 		});
 	});
 
