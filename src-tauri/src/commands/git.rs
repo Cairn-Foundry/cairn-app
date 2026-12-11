@@ -2410,10 +2410,14 @@ pub async fn git_graph(worktree_path: String, limit: usize, offset: usize) -> Re
         // `--all` covers heads and remotes but not tags: without `--tags` a
         // commit only a tag points at is missing from the graph entirely.
         //
+        // `--date-order`, not `--topo-order`: the latter walks one line of
+        // history to its end before the next, so a long chain of release
+        // merges on main pushed the tip of develop off the first pages.
+        //
         // `refs/stash` is left out: `--all` would bring in the latest stash
         // alone, as an ordinary commit next to its index commit.
         // `git_graph_stashes` lists every stash for the view to place instead.
-        "log", "--exclude=refs/stash", "--all", "--tags", "--topo-order",
+        "log", "--exclude=refs/stash", "--all", "--tags", "--date-order",
         &format!("--skip={}", offset),
         &format!("-{}", limit),
         "--format=%H\x1f%h\x1f%P\x1f%an\x1f%aI\x1f%D\x1f%ae\x1f%cn\x1f%cI\x1f%s",
