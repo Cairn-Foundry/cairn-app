@@ -29,6 +29,7 @@ import {
 import { activeInstance } from "./instance";
 import { activeProject } from "./project";
 import { activeScreen } from "./ui";
+import { currentProjectViewState } from "./view-state";
 
 /** Everything the Git view renders for the active worktree, in one object. */
 type GitState = {
@@ -616,6 +617,11 @@ export async function loadMoreLog(): Promise<void> {
  */
 let graphRead = false;
 
+/** The branches the user took out of the active project's graph. */
+function graphHiddenRefs(): string[] {
+	return get(currentProjectViewState).gitGraphHiddenRefs;
+}
+
 /** The stashes are a garnish on the graph: failing to read them must not fail it. */
 function readGraphStashes(path: string): Promise<GitGraphCommit[]> {
 	return gitService.getGraphStashes(path).catch(() => []);
@@ -628,7 +634,7 @@ export async function refreshGraph(): Promise<void> {
 	graphRead = true;
 	try {
 		const [graph, graphStashes] = await Promise.all([
-			gitService.getGraph(path, GRAPH_PAGE, 0),
+			gitService.getGraph(path, GRAPH_PAGE, 0, graphHiddenRefs()),
 			readGraphStashes(path),
 		]);
 		_git.update((s) => ({
@@ -661,6 +667,7 @@ export async function loadMoreGraph(): Promise<void> {
 			path,
 			GRAPH_PAGE,
 			state.graph.length,
+			graphHiddenRefs(),
 		);
 		// The page belongs to the graph it was asked for; after a switch it
 		// would be appended to another worktree's history.
@@ -703,7 +710,7 @@ export async function loadAllGraph(): Promise<void> {
 	graphRead = true;
 	try {
 		const [graph, graphStashes] = await Promise.all([
-			gitService.getGraph(path, 1_000_000, 0),
+			gitService.getGraph(path, 1_000_000, 0, graphHiddenRefs()),
 			readGraphStashes(path),
 		]);
 		_git.update((s) => ({ ...s, graph, graphStashes, graphHasMore: false }));
@@ -744,7 +751,12 @@ async function runSyncGraph(): Promise<void> {
 	const loaded = get(_git).graph.length;
 	try {
 		const [graph, graphStashes] = await Promise.all([
-			gitService.getGraph(path, Math.max(loaded, GRAPH_PAGE), 0),
+			gitService.getGraph(
+				path,
+				Math.max(loaded, GRAPH_PAGE),
+				0,
+				graphHiddenRefs(),
+			),
 			readGraphStashes(path),
 		]);
 		_git.update((s) => ({

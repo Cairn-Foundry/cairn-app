@@ -2403,22 +2403,48 @@ pub struct GitGraphCommit {
 }
 
 #[tauri::command]
-/// One page of commits across all refs, topologically ordered, for the graph view.
-pub async fn git_graph(worktree_path: String, limit: usize, offset: usize) -> Result<Vec<GitGraphCommit>, GitError> {
+/// One page of commits across all refs, topologically ordered, for the graph
+/// view. `hidden_refs` are full ref names (`refs/heads/x`, `refs/remotes/origin/x`)
+/// the user took out of the graph; their commits still show when another ref
+/// reaches them.
+pub async fn git_graph(
+    worktree_path: String,
+    limit: usize,
+    offset: usize,
+    hidden_refs: Option<Vec<String>>,
+) -> Result<Vec<GitGraphCommit>, GitError> {
     let expanded = expand(&worktree_path);
-    let raw = run(git_cmd(&expanded).args([
+    let args = graph_args(&hidden_refs.unwrap_or_default(), limit, offset)?;
+    let raw = run(git_cmd(&expanded).args(&args))?;
+    Ok(parse_graph(&raw))
+}
+
+/// `--exclude` only applies to the next `--all`, so the hidden refs go before
+/// it and leave `--tags` alone. A ref that no longer exists matches nothing.
+fn graph_args(hidden_refs: &[String], limit: usize, offset: usize) -> Result<Vec<String>, GitError> {
+    let mut args = vec!["log".to_string(), "--exclude=refs/stash".to_string()];
+    for r in hidden_refs {
+        reject_option_like(r)?;
+        if !r.starts_with("refs/heads/") && !r.starts_with("refs/remotes/") {
+            return Err(GitError::new("invalid_ref", format!("Invalid git reference: {r}")).with_context(r));
+        }
+        args.push(format!("--exclude={r}"));
+    }
+    args.extend([
         // `--all` covers heads and remotes but not tags: without `--tags` a
         // commit only a tag points at is missing from the graph entirely.
         //
         // `refs/stash` is left out: `--all` would bring in the latest stash
         // alone, as an ordinary commit next to its index commit.
         // `git_graph_stashes` lists every stash for the view to place instead.
-        "log", "--exclude=refs/stash", "--all", "--tags", "--topo-order",
-        &format!("--skip={}", offset),
-        &format!("-{}", limit),
-        "--format=%H\x1f%h\x1f%P\x1f%an\x1f%aI\x1f%D\x1f%ae\x1f%cn\x1f%cI\x1f%s",
-    ]))?;
-    Ok(parse_graph(&raw))
+        "--all".to_string(),
+        "--tags".to_string(),
+        "--topo-order".to_string(),
+        format!("--skip={}", offset),
+        format!("-{}", limit),
+        "--format=%H\x1f%h\x1f%P\x1f%an\x1f%aI\x1f%D\x1f%ae\x1f%cn\x1f%cI\x1f%s".to_string(),
+    ]);
+    Ok(args)
 }
 
 #[tauri::command]
@@ -3161,6 +3187,25 @@ mod tests {
     }
 
     // --- Pure parser / guard tests (no git required) -----------------------
+
+    #[test]
+    fn graph_args_exclude_the_hidden_refs_before_all() {
+        let hidden = vec!["refs/heads/feat/x".to_string(), "refs/remotes/origin/y".to_string()];
+        let args = graph_args(&hidden, 20, 40).unwrap();
+        let all = args.iter().position(|a| a == "--all").unwrap();
+        let x = args.iter().position(|a| a == "--exclude=refs/heads/feat/x").unwrap();
+        let y = args.iter().position(|a| a == "--exclude=refs/remotes/origin/y").unwrap();
+        assert!(x < all && y < all);
+        assert!(args.iter().position(|a| a == "--tags").unwrap() > all);
+        assert!(args.contains(&"--skip=40".to_string()) && args.contains(&"-20".to_string()));
+    }
+
+    #[test]
+    fn graph_args_refuse_anything_but_a_branch_ref() {
+        for bad in ["--output=/tmp/x", "refs/tags/v1", "main", "refs/stash"] {
+            assert!(graph_args(&[bad.to_string()], 20, 0).is_err(), "{bad}");
+        }
+    }
 
     #[test]
     fn reject_option_like_rejects_option_like_values() {

@@ -872,6 +872,7 @@ describe("defaults of forwarded commands", () => {
 			worktreePath: WT,
 			limit: 200,
 			offset: 0,
+			hiddenRefs: [],
 		});
 	});
 
@@ -881,6 +882,17 @@ describe("defaults of forwarded commands", () => {
 			worktreePath: WT,
 			limit: 5,
 			offset: 15,
+			hiddenRefs: [],
+		});
+	});
+
+	it("forwards the refs taken out of the graph", async () => {
+		await getGraph(WT, 5, 15, ["refs/remotes/origin/main"]);
+		expect(mockInvoke).toHaveBeenCalledWith("git_graph", {
+			worktreePath: WT,
+			limit: 5,
+			offset: 15,
+			hiddenRefs: ["refs/remotes/origin/main"],
 		});
 	});
 
