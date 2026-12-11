@@ -35,6 +35,7 @@ function mount(props: Record<string, unknown> = {}) {
 		selectCommit: vi.fn(),
 		selectStash: vi.fn(),
 		branchAction: vi.fn(),
+		checkout: vi.fn(),
 		switchInstance: vi.fn(),
 		createInstanceFromRef: vi.fn(),
 		loadMore: vi.fn(),
@@ -740,6 +741,56 @@ describe("the branch chip menu", () => {
 		await userEvent.click(menuItems()[0]);
 		expect(writeText).toHaveBeenCalledWith("v1");
 		expect(branchAction).not.toHaveBeenCalled();
+	});
+
+	describe("checking a branch out", () => {
+		it("checks a local branch out from its chip", async () => {
+			const { checkout } = mount({
+				commits: [commit("a", [], { refs: ["feat/x"] })],
+				localBranches: ["feat/x"],
+				canCheckout: true,
+			});
+			rightClick(chipsOf(0)[0]);
+			await tick();
+			expect(menuItems()).toHaveLength(4);
+			await userEvent.click(menuItems()[0]);
+			expect(checkout).toHaveBeenCalledWith("feat/x");
+			expect(document.querySelector(".chip-menu")).toBeNull();
+		});
+
+		/** git creates the local branch tracking the remote one. */
+		it("checks a remote branch out under its local name", async () => {
+			const { checkout } = mount({
+				commits: [commit("a", [], { refs: ["origin/feat/y"] })],
+				canCheckout: true,
+			});
+			rightClick(chipsOf(0)[0]);
+			await tick();
+			await userEvent.click(menuItems()[0]);
+			expect(checkout).toHaveBeenCalledWith("feat/y");
+		});
+
+		it("does not offer the branch already checked out", async () => {
+			mount({
+				commits: [commit("a", [], { refs: ["origin/main"] })],
+				currentBranch: "main",
+				canCheckout: true,
+			});
+			rightClick(chipsOf(0)[0]);
+			await tick();
+			expect(menuItems()).toHaveLength(2);
+		});
+
+		/** An instance owns its branch: switching it is not offered there. */
+		it("is not offered outside the base instance", async () => {
+			mount({
+				commits: [commit("a", [], { refs: ["feat/x"] })],
+				localBranches: ["feat/x"],
+			});
+			rightClick(chipsOf(0)[0]);
+			await tick();
+			expect(menuItems()).toHaveLength(3);
+		});
 	});
 
 	it("leaves the click on a chip as it was", async () => {
