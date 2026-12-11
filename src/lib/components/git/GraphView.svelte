@@ -24,6 +24,7 @@
   import { clickOutside } from '#lib/utils/click-outside';
   import CommitMenu, { commitMenuPosition } from '#lib/components/git/CommitMenu.svelte';
   import CreateBranchModal from '#lib/components/git/CreateBranchModal.svelte';
+  import GraphBranchFilter from '#lib/components/git/GraphBranchFilter.svelte';
 
   export let commits: GitGraphCommit[];
   /** Stashes as graph commits; each is drawn above the commit it was taken on. */
@@ -34,6 +35,9 @@
    * reads as remote.
    */
   export let localBranches: string[] = [];
+  export let remoteBranches: string[] = [];
+  /** Full ref names taken out of the graph, see `GraphBranchFilter`. */
+  export let hiddenRefs: string[] = [];
   export let currentBranch: string;
   export let instances: Instance[] = [];
   export let selectedHash = '';
@@ -42,7 +46,7 @@
   /** Reads a commit's message body for the hover card; without it the card shows the subject only. */
   export let fetchBody: ((hash: string) => Promise<string>) | null = null;
 
-  const dispatch = createEventDispatcher<{ switchInstance: Instance; createInstanceFromRef: string; selectCommit: GitGraphCommit; selectStash: number; branchAction: BranchRequest; loadMore: void; searchToggle: boolean; refresh: void; commitAction: { action: CommitAction; commit: GitGraphCommit } }>();
+  const dispatch = createEventDispatcher<{ switchInstance: Instance; createInstanceFromRef: string; selectCommit: GitGraphCommit; selectStash: number; branchAction: BranchRequest; hiddenRefsChange: string[]; loadMore: void; searchToggle: boolean; refresh: void; commitAction: { action: CommitAction; commit: GitGraphCommit } }>();
 
   let menuCommit: GitGraphCommit | null = null;
   let menuX = 0;
@@ -553,6 +557,13 @@
         <button class="graph-search-clear" on:click={() => graphSearch = ''}>×</button>
       {/if}
     </div>
+    <GraphBranchFilter
+      {localBranches}
+      {remoteBranches}
+      {currentBranch}
+      hidden={hiddenRefs}
+      on:change={(e) => dispatch('hiddenRefsChange', e.detail)}
+    />
     <button class="graph-refresh-btn" title={t('git.refresh') as string} on:click={() => dispatch('refresh')}>
       <Icon name="refresh" size={13}/>
     </button>

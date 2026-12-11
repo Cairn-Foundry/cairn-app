@@ -1,5 +1,22 @@
 [
 	{
+		"version": "1.2.1",
+		"date": "",
+		"summary": {
+			"en": "The Git graph can leave out the branches you do not want to follow.",
+			"fr": "Le graphe Git peut laisser de côté les branches que vous ne voulez pas suivre."
+		},
+		"changes": [
+			{
+				"kind": "added",
+				"text": {
+					"en": "A filter button beside the Git graph's search picks the branches it shows, local and remote, one by one or a whole group at once. Every branch shows by default, so a new one appears on its own; the checked-out branch always shows. The choice is kept per project, and the button says how many branches are hidden.",
+					"fr": "Un bouton de filtre à côté de la recherche du graphe Git choisit les branches qu'il affiche, locales et distantes, une par une ou par groupe entier. Toutes les branches sont affichées par défaut, une nouvelle apparaît donc d'elle-même ; la branche checkout est toujours affichée. Le choix est conservé par projet, et le bouton indique combien de branches sont masquées."
+				}
+			}
+		]
+	},
+	{
 		"version": "1.2.0",
 		"date": "2026-11-23",
 		"summary": {
