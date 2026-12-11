@@ -275,6 +275,8 @@ describe("BranchInUseModal", () => {
 	function mount(props: Record<string, unknown> = {}) {
 		const onOpen = vi.fn();
 		const onClose = vi.fn();
+		const onAdopt = vi.fn();
+		const onForce = vi.fn();
 		render(BranchInUseModal, {
 			props: {
 				branch: "feature/login",
@@ -285,10 +287,16 @@ describe("BranchInUseModal", () => {
 			events: {
 				open: (e: CustomEvent) => onOpen(e.detail),
 				close: () => onClose(),
+				adopt: (e: CustomEvent) => onAdopt(e.detail),
+				force: () => onForce(),
 			},
 		});
-		return { onOpen, onClose };
+		return { onOpen, onClose, onAdopt, onForce };
 	}
+
+	/** The buttons are read by label: the footer order is not the contract. */
+	const button = (label: string) =>
+		buttons().find((b) => b.textContent?.includes(label)) as HTMLButtonElement;
 
 	it("names the branch and the worktree already holding it", () => {
 		mount();
@@ -303,21 +311,43 @@ describe("BranchInUseModal", () => {
 	it("offers to open the instance holding the branch", async () => {
 		const holder = instance("other", "p1");
 		const { onOpen } = mount({ instance: holder });
-		await userEvent.click(buttons()[buttons().length - 1]);
+		await userEvent.click(button("Open the instance"));
 		expect(onOpen).toHaveBeenCalledWith(holder);
 	});
 
-	/** An unknown worktree has no instance to open, so nothing is offered. */
-	it("offers no way out when no instance holds it", () => {
-		mount({ instance: null });
-		expect(buttons()).toHaveLength(1);
+	/**
+	 * A worktree no instance stands for is still somewhere to go: adopting it is
+	 * what makes it reachable, so that is the offer in its place.
+	 */
+	it("offers to adopt the worktree when no instance holds it", async () => {
+		const { onAdopt } = mount({ instance: null });
+		expect(button("Open the instance")).toBeUndefined();
+		await userEvent.click(button("Adopt the worktree"));
+		expect(onAdopt).toHaveBeenCalledWith("/worktrees/p1/other");
+	});
+
+	/** git allows the second checkout; the modal says what it costs beforehand. */
+	it("offers to check out anyway, and says what that leaves behind", async () => {
+		const { onForce } = mount({ instance: instance("other", "p1") });
+		expect(body().textContent).toContain("two worktrees on the same branch");
+		await userEvent.click(button("Check out anyway"));
+		expect(onForce).toHaveBeenCalled();
+	});
+
+	it("animates the forced checkout rather than naming it as pending", () => {
+		mount({ instance: null, isForcing: true });
+		expect(button("Check out anyway").disabled).toBe(true);
+		expect(document.querySelector(".modal-foot svg")).not.toBeNull();
 	});
 
 	it("gives up without opening anything", async () => {
-		const { onOpen, onClose } = mount({ instance: instance("other", "p1") });
-		await userEvent.click(buttons()[0]);
+		const { onOpen, onForce, onClose } = mount({
+			instance: instance("other", "p1"),
+		});
+		await userEvent.click(button("Cancel"));
 		expect(onClose).toHaveBeenCalled();
 		expect(onOpen).not.toHaveBeenCalled();
+		expect(onForce).not.toHaveBeenCalled();
 	});
 
 	it("announces itself as a dialog", () => {

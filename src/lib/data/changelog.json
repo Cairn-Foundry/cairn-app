@@ -1,5 +1,22 @@
 [
 	{
+		"version": "1.2.1",
+		"date": "",
+		"summary": {
+			"en": "A branch another worktree already holds leads you there instead of stopping you.",
+			"fr": "Une branche déjà prise par un autre worktree vous y emmène au lieu de vous arrêter."
+		},
+		"changes": [
+			{
+				"kind": "changed",
+				"text": {
+					"en": "A branch another worktree already holds is marked as such in the branch switcher and in the instance creation dialog, and picking it goes there: the instance that stands for that worktree opens, or, when none does, the dialog offers to adopt it. Checking the branch out here anyway stays one click away, under what two worktrees on one branch costs.",
+					"fr": "Une branche déjà extraite dans un autre worktree est signalée comme telle dans le sélecteur de branche et dans le dialogue de création d'instance, et la choisir y emmène : l'instance qui représente ce worktree s'ouvre, ou, à défaut, le dialogue propose de l'adopter. Extraire quand même la branche ici reste à un clic, sous le rappel de ce que coûtent deux worktrees sur une même branche."
+				}
+			}
+		]
+	},
+	{
 		"version": "1.2.0",
 		"date": "2026-11-23",
 		"summary": {

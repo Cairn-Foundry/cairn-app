@@ -120,7 +120,10 @@ export const en = {
 		branchInUse: (name: string) =>
 			`Branch ${name} is already linked to another instance.`,
 		branchInWorktree: (name: string, path: string) =>
-			`Branch ${name} is already checked out in the worktree at ${path}. Adopt that worktree instead.`,
+			`Branch ${name} is already checked out in the worktree at ${path}. Open that worktree instead.`,
+		branchInInstance: (name: string) =>
+			`Branch ${name} belongs to another instance. Open it instead.`,
+		heldLabel: "Worktree",
 		ticketId: "Ticket ID",
 		ticketIdPlaceholder: "FEAT-42, BUG-118, ...",
 		title: "Title",
@@ -1780,6 +1783,9 @@ export const en = {
 			searchPlaceholder: "Filter or create a branch",
 			empty: "No branch",
 			create: (from: string) => `Create a branch from ${from}`,
+			heldLabel: "Worktree",
+			heldBy: (path: string) =>
+				`Already checked out at ${path}. Opens that worktree instead of switching this one.`,
 		},
 		dirtyWorktree: {
 			heading: "Uncommitted changes",
@@ -1796,6 +1802,10 @@ export const en = {
 			descriptionUnknown:
 				"This branch is checked out in a worktree that matches no known instance:",
 			openInstance: "Open the instance",
+			adoptWorktree: "Adopt the worktree",
+			force: "Check out anyway",
+			forceWarning:
+				"Checking it out here too leaves two worktrees on the same branch: a commit made in one moves the branch under the other, which goes on showing the commit it no longer has.",
 		},
 		unstagedChanges: "Unstaged changes",
 		stagedForCommit: "Staged for commit",
