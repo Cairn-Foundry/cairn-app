@@ -3,7 +3,7 @@
   SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <script lang="ts">
-  import { onMount, onDestroy } from 'svelte';
+  import { createEventDispatcher, onMount, onDestroy } from 'svelte';
   import { get } from 'svelte/store';
   import Icon from '#lib/components/Icon.svelte';
   import Spinner from '#lib/components/Spinner.svelte';
@@ -26,9 +26,13 @@
     type ContainerStats,
   } from '#lib/services/containers-service';
   import { openUrl } from '#lib/services/opener-service';
+  import { channel } from '#lib/stores/channel';
+  import { projects } from '#lib/stores/project';
   import { activeScreen } from '#lib/stores/ui';
   import { formatBytes, formatDateTimeFull, relativeTime } from '#lib/utils/format';
-  import { displayName, formatCpu, groupContainers, portUrl, usageOf, DEFAULT_SORT, type ContainerGroup, type ContainerSort } from '#lib/utils/home/containers';
+  import { displayName, formatCpu, groupContainers, portUrl, projectOfDir, projectRoots, usageOf, DEFAULT_SORT, type ContainerGroup, type ContainerSort } from '#lib/utils/home/containers';
+
+  const dispatch = createEventDispatcher<{ openProject: string }>();
 
   const REFRESH_MS = 5000;
   const KNOWN_STATES = ['running', 'paused', 'restarting', 'created', 'exited', 'dead', 'removing'];
@@ -54,6 +58,8 @@
   $: groups = groupContainers(containers, query, showStopped, sort, statsById);
   $: total = usageOf(containers, statsById);
   $: unavailable = report && report.status !== 'ok' ? report.status : null;
+  $: roots = projectRoots($projects, $channel.dir);
+  $: isAllFolded = groups.length > 0 && groups.every((g) => folded.has(g.project));
 
   async function refresh() {
     try {
@@ -188,6 +194,15 @@
     folded = next;
   }
 
+  function toggleAll() {
+    folded = isAllFolded ? new Set() : new Set(groups.map((g) => g.project));
+  }
+
+  function linkedProject(group: ContainerGroup) {
+    const id = group.workingDir ? projectOfDir(group.workingDir, roots) : null;
+    return id ? ($projects.find((p) => p.id === id) ?? null) : null;
+  }
+
   function onGroupBarClick(e: MouseEvent, project: string) {
     if ((e.target as HTMLElement).closest('button, .selectable')) return;
     toggleGroup(project);
@@ -213,7 +228,9 @@
     {/if}
   </h1>
   {#if !unavailable && stats && running > 0}
-    <span class="head-total">{(t('home.containers.memoryTotal') as (s: string) => string)(formatBytes(total.memoryBytes))}</span>
+    <span class="head-total" title={t('home.containers.cpuHint') as string}>
+      {(t('home.containers.usageTotal') as (c: string, m: string) => string)(formatCpu(total.cpuPercent), formatBytes(total.memoryBytes))}
+    </span>
   {/if}
 </header>
 
@@ -270,6 +287,15 @@
         on:click={() => (showStopped = !showStopped)}
       >
         {t('home.containers.showStopped')}
+      </button>
+      <button
+        class="btn ghost fold-all"
+        on:click={toggleAll}
+        disabled={groups.length === 0}
+        title={t(isAllFolded ? 'home.containers.unfoldAll' : 'home.containers.foldAll') as string}
+        aria-label={t(isAllFolded ? 'home.containers.unfoldAll' : 'home.containers.foldAll') as string}
+      >
+        <Icon name={isAllFolded ? 'expand-all' : 'collapse-all'} size={13} />
       </button>
       <button
         class="btn ghost refresh"
@@ -332,12 +358,13 @@
           {#each groups as group (group.project)}
             {@const isFolded = folded.has(group.project) && !query.trim()}
             {@const groupName = group.project || (t('home.containers.standalone') as string)}
+            {@const linked = linkedProject(group)}
+            {@const usage = usageOf(group.containers, statsById)}
             <tbody class="group">
-              <tr class="group-head">
-                <th colspan="8" scope="rowgroup">
-                  <!-- svelte-ignore a11y-click-events-have-key-events -->
-                  <!-- svelte-ignore a11y-no-static-element-interactions -->
-                  <div class="group-bar" on:click={(e) => onGroupBarClick(e, group.project)}>
+              <!-- svelte-ignore a11y-click-events-have-key-events -->
+              <tr class="group-head" on:click={(e) => onGroupBarClick(e, group.project)}>
+                <th colspan="4" scope="rowgroup">
+                  <div class="group-bar">
                     <button
                       class="chevron-btn"
                       aria-expanded={!isFolded}
@@ -348,43 +375,56 @@
                     </button>
                     <Icon name={group.project ? 'layers' : 'box'} size={14} />
                     <span class="project selectable">{groupName}</span>
+                    <span class="group-count">{group.running}/{group.containers.length}</span>
+                    {#if linked}
+                      <button
+                        class="project-link"
+                        title={(t('home.containers.openProject') as (n: string) => string)(linked.name)}
+                        aria-label={(t('home.containers.openProject') as (n: string) => string)(linked.name)}
+                        on:click={() => dispatch('openProject', linked.id)}
+                      >
+                        <span class="swatch" style="background: {linked.color}"></span>{linked.name}
+                      </button>
+                    {/if}
                     {#if group.workingDir}
                       <span class="dir selectable" title={group.workingDir}>{group.workingDir}</span>
                     {/if}
-                    <span class="group-count">{group.running}/{group.containers.length}</span>
-                    <span class="spacer"></span>
-                    {#if stats && group.running > 0}
-                      {@const usage = usageOf(group.containers, statsById)}
-                      <span class="group-usage" title={t('home.containers.cpuHint') as string}>
-                        {formatCpu(usage.cpuPercent)} · {formatBytes(usage.memoryBytes)}
-                      </span>
-                    {/if}
-                    {#if group.project}
-                      <span class="group-actions">
-                        {#if busy.has(`project:${group.project}`)}
-                          <Spinner size={12} />
-                        {:else}
-                          {#if projectContainers(group).some(isStopped)}
-                            <button class="icon-btn" on:click={() => actOnProject(group, 'start')} title={actionLabel('startAll')} aria-label={actionLabel('startAll')}>
-                              <Icon name="play" size={12} />
-                            </button>
-                          {/if}
-                          {#if projectContainers(group).some(isUp)}
-                            <button class="icon-btn" on:click={() => actOnProject(group, 'restart')} title={actionLabel('restartAll')} aria-label={actionLabel('restartAll')}>
-                              <Icon name="refresh" size={12} />
-                            </button>
-                            <button class="icon-btn" on:click={() => actOnProject(group, 'stop')} title={actionLabel('stopAll')} aria-label={actionLabel('stopAll')}>
-                              <Icon name="stop" size={12} />
-                            </button>
-                          {/if}
-                          <button class="icon-btn danger" on:click={() => actOnProject(group, 'down')} title={actionLabel('downProject')} aria-label={actionLabel('downProject')}>
-                            <Icon name="trash" size={12} />
-                          </button>
-                        {/if}
-                      </span>
-                    {/if}
                   </div>
                 </th>
+                {#if stats && group.running > 0}
+                  <td class="cpu mono group-usage" title={t('home.containers.cpuHint') as string}>{formatCpu(usage.cpuPercent)}</td>
+                  <td class="memory mono group-usage">{formatBytes(usage.memoryBytes)}</td>
+                {:else}
+                  <td class="cpu"></td>
+                  <td class="memory"></td>
+                {/if}
+                <td class="since"></td>
+                <td class="actions">
+                  {#if group.project}
+                    <span class="group-actions">
+                      {#if busy.has(`project:${group.project}`)}
+                        <Spinner size={12} />
+                      {:else}
+                        {#if projectContainers(group).some(isStopped)}
+                          <button class="icon-btn" on:click={() => actOnProject(group, 'start')} title={actionLabel('startAll')} aria-label={actionLabel('startAll')}>
+                            <Icon name="play" size={12} />
+                          </button>
+                        {/if}
+                        {#if projectContainers(group).some(isUp)}
+                          <button class="icon-btn" on:click={() => actOnProject(group, 'restart')} title={actionLabel('restartAll')} aria-label={actionLabel('restartAll')}>
+                            <Icon name="refresh" size={12} />
+                          </button>
+                          <button class="icon-btn" on:click={() => actOnProject(group, 'stop')} title={actionLabel('stopAll')} aria-label={actionLabel('stopAll')}>
+                            <Icon name="stop" size={12} />
+                          </button>
+                        {/if}
+                        <button class="icon-btn danger" on:click={() => actOnProject(group, 'down')} title={actionLabel('downProject')} aria-label={actionLabel('downProject')}>
+                          <Icon name="trash" size={12} />
+                        </button>
+                      {/if}
+                    </span>
+                  {/if}
+                </td>
               </tr>
               {#if !isFolded}
                 {#each group.containers as c (c.id)}
@@ -561,7 +601,8 @@
     border-color: var(--accent);
     background: var(--accent-weak, var(--bg-2));
   }
-  .refresh { width: 28px; height: 28px; padding: 0; justify-content: center; margin-left: auto; }
+  .refresh, .fold-all { width: 28px; height: 28px; padding: 0; justify-content: center; }
+  .fold-all { margin-left: auto; }
 
   .empty {
     display: flex;
@@ -617,22 +658,25 @@
   }
   thead th.name-col { padding-left: 16px; }
 
+  .group-head > * {
+    height: 38px;
+    background: var(--bg-0);
+    border-top: 1px solid var(--stroke-0);
+    cursor: pointer;
+  }
   .group-head th {
     padding: 0;
     text-align: left;
     font-weight: normal;
-    background: var(--bg-0);
-    border-top: 1px solid var(--stroke-0);
   }
-  tbody:first-of-type .group-head th { border-top: 0; }
+  tbody:first-of-type .group-head > * { border-top: 0; }
   .group-bar {
     display: flex;
     align-items: center;
     gap: 8px;
-    min-height: 38px;
+    min-width: 0;
     padding: 0 10px 0 8px;
     color: var(--fg-3);
-    cursor: pointer;
   }
   .chevron-btn {
     display: flex;
@@ -667,8 +711,22 @@
     border-radius: 8px;
     flex-shrink: 0;
   }
-  .spacer { flex: 1; }
-  .group-usage { font-size: 11px; white-space: nowrap; }
+  .group-usage { font-size: 11.5px; font-weight: 600; color: var(--fg-2); }
+  .project-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    padding: 1px 8px;
+    font-size: 11.5px;
+    color: var(--fg-1);
+    background: transparent;
+    border: 1px solid var(--stroke-1);
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  .project-link:hover { background: var(--bg-2); border-color: var(--accent); color: var(--fg-0); }
+  .swatch { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
   .group-actions {
     display: inline-flex;
     align-items: center;

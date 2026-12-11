@@ -134,7 +134,7 @@
       <PortsSection />
 
     {:else if activeSection === 'containers'}
-      <ContainersSection />
+      <ContainersSection on:openProject={(e) => dispatch('openProject', e.detail)} />
 
     {:else if activeSection === 'changelog'}
       <ChangelogSection />

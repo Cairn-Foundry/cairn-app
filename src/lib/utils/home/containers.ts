@@ -144,6 +144,42 @@ export function groupContainers(
 	});
 }
 
+/** A folder that belongs to a Cairn project: its repository, or the directory of its worktrees. */
+export interface ProjectRoot {
+	projectId: string;
+	path: string;
+}
+
+/** The repository of each project and, under the app's data directory, the worktrees of its instances. */
+export function projectRoots(
+	projects: readonly { id: string; path: string }[],
+	dataDir: string,
+): ProjectRoot[] {
+	return projects.flatMap((p) => [
+		{ projectId: p.id, path: p.path },
+		...(dataDir
+			? [{ projectId: p.id, path: `${dataDir}/projects/${p.id}/worktrees` }]
+			: []),
+	]);
+}
+
+/** The project a Compose project was started from: the deepest root holding its folder. */
+export function projectOfDir(
+	dir: string,
+	roots: readonly ProjectRoot[],
+): string | null {
+	const trim = (path: string) => path.replace(/\/+$/, "");
+	const target = trim(dir);
+	if (!target) return null;
+	let best: ProjectRoot | null = null;
+	for (const root of roots) {
+		const path = trim(root.path);
+		if (!path || (target !== path && !target.startsWith(`${path}/`))) continue;
+		if (!best || path.length > trim(best.path).length) best = root;
+	}
+	return best?.projectId ?? null;
+}
+
 /** Docker's CPU share, of one core: one decimal while it is small. */
 export function formatCpu(percent: number): string {
 	return `${percent.toFixed(percent < 10 ? 1 : 0)} %`;

@@ -12,6 +12,8 @@ import {
 	groupContainers,
 	logsArgv,
 	portUrl,
+	projectOfDir,
+	projectRoots,
 	shellArgv,
 	usageOf,
 } from "./containers";
@@ -329,5 +331,38 @@ describe("terminal argv", () => {
 		const argv = shellArgv(container("abc"));
 		expect(argv.slice(0, 5)).toEqual(["docker", "exec", "-it", "abc", "sh"]);
 		expect(argv.at(-1)).toMatch(/command -v bash.*exec bash.*exec sh/);
+	});
+});
+
+describe("projectOfDir", () => {
+	const roots = projectRoots(
+		[
+			{ id: "shop", path: "/home/dev/shop" },
+			{ id: "shop-api", path: "/home/dev/shop/api/" },
+		],
+		"/home/dev/.cairn",
+	);
+
+	it("finds the project whose repository holds the folder", () => {
+		expect(projectOfDir("/home/dev/shop", roots)).toBe("shop");
+		expect(projectOfDir("/home/dev/shop/docker", roots)).toBe("shop");
+	});
+
+	it("prefers the deepest repository", () => {
+		expect(projectOfDir("/home/dev/shop/api/compose", roots)).toBe("shop-api");
+	});
+
+	it("finds an instance's worktree under the data directory", () => {
+		expect(
+			projectOfDir(
+				"/home/dev/.cairn/projects/shop-api/worktrees/fix-login",
+				roots,
+			),
+		).toBe("shop-api");
+	});
+
+	it("does not take a sibling folder sharing the prefix", () => {
+		expect(projectOfDir("/home/dev/shop-legacy", roots)).toBeNull();
+		expect(projectOfDir("", roots)).toBeNull();
 	});
 });

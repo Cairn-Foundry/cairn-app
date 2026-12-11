@@ -27,6 +27,7 @@ vi.mock("#lib/services/opener-service", () => ({
 	openPath: vi.fn(),
 }));
 
+const { projects } = await import("#lib/stores/project");
 const { default: ContainersSection } = await import(
 	"#lib/components/home/ContainersSection.svelte"
 );
@@ -131,7 +132,7 @@ const rowOf = (name: string) =>
 const button = (root: ParentNode, label: string) =>
 	root.querySelector(`[aria-label="${label}"]`) as HTMLElement;
 const groupHeader = (title: string) =>
-	Array.from(document.querySelectorAll<HTMLElement>(".group-bar")).find(
+	Array.from(document.querySelectorAll<HTMLElement>(".group-head")).find(
 		(h) => h.querySelector(".project")?.textContent === title,
 	) as HTMLElement;
 
@@ -171,6 +172,41 @@ describe("ContainersSection", () => {
 		expect(groupTitles()).toEqual(["web", "Standalone containers"]);
 		await user.click(groupHeader("web"));
 		expect(names()).toEqual(["app", "redis"]);
+	});
+
+	it("folds every project at once, and unfolds them", async () => {
+		render(ContainersSection, {});
+		await settle();
+		await user.click(button(document.body, "Fold every project"));
+		expect(names()).toEqual([]);
+		expect(groupTitles()).toEqual(["web", "Standalone containers"]);
+		await user.click(button(document.body, "Unfold every project"));
+		expect(names()).toEqual(["app", "redis"]);
+	});
+
+	it("links a Compose project to the Cairn project holding its folder", async () => {
+		projects.set([
+			{
+				id: "p-web",
+				name: "Web shop",
+				path: "/home/me",
+				color: "#3a7",
+				activeInstanceId: null,
+			},
+		]);
+		const opened = vi.fn();
+		render(ContainersSection, {
+			props: {},
+			events: { openProject: (e: CustomEvent<string>) => opened(e.detail) },
+		});
+		await settle();
+		await user.click(button(groupHeader("web"), "Open the project Web shop"));
+		expect(opened).toHaveBeenCalledWith("p-web");
+		expect(names()).toEqual(["app", "redis"]);
+		expect(
+			groupHeader("Standalone containers").querySelector(".project-link"),
+		).toBeNull();
+		projects.set([]);
 	});
 
 	it("says what the filter missed, and clears it", async () => {
@@ -247,12 +283,15 @@ describe("ContainersSection", () => {
 				cell("redis", "memory").querySelector(".meter.high"),
 			).not.toBeNull();
 			expect(cell("app", "memory").querySelector(".meter.high")).toBeNull();
-			expect(
-				groupHeader("web").querySelector(".group-usage")?.textContent,
-			).toContain("512.0 MB");
-			expect(document.querySelector(".head-total")?.textContent).toContain(
-				"4.0 GB of memory",
+			expect(groupHeader("web").querySelector("td.cpu")?.textContent).toBe(
+				"12 %",
 			);
+			expect(groupHeader("web").querySelector("td.memory")?.textContent).toBe(
+				"512.0 MB",
+			);
+			const total = document.querySelector(".head-total")?.textContent;
+			expect(total).toContain("13 % CPU");
+			expect(total).toContain("4.0 GB of memory");
 		});
 
 		it("leaves the cells of a stopped container empty", async () => {

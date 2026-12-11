@@ -2627,7 +2627,11 @@ export const fr = {
 			search: "Filtrer par nom, image, projet ou dossier",
 			countLabel: (running: number, total: number) =>
 				`${running} en cours · ${total} au total`,
-			memoryTotal: (size: string) => `${size} de mémoire`,
+			usageTotal: (cpu: string, memory: string) =>
+				`${cpu} de CPU · ${memory} de mémoire`,
+			foldAll: "Replier tous les projets",
+			unfoldAll: "Déplier tous les projets",
+			openProject: (name: string) => `Ouvrir le projet ${name}`,
 			memoryOfLimit: (used: string, limit: string) => `${used} sur ${limit}`,
 			cpuHint:
 				"Rapporté à un cœur : un container qui occupe quatre cœurs affiche 400 %",

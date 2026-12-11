@@ -2587,7 +2587,11 @@ export const en = {
 			search: "Filter by name, image, project or folder",
 			countLabel: (running: number, total: number) =>
 				`${running} running · ${total} in all`,
-			memoryTotal: (size: string) => `${size} of memory`,
+			usageTotal: (cpu: string, memory: string) =>
+				`${cpu} CPU · ${memory} of memory`,
+			foldAll: "Fold every project",
+			unfoldAll: "Unfold every project",
+			openProject: (name: string) => `Open the project ${name}`,
 			memoryOfLimit: (used: string, limit: string) => `${used} of ${limit}`,
 			cpuHint: "Of one core: a container busy on four cores reads 400 %",
 			refresh: "Refresh",
