@@ -1939,6 +1939,7 @@ export const en = {
 				"This branch has commits that are not merged anywhere. Turn on the force option to delete it anyway.",
 			chipMenuLabel: "Branch actions",
 			copyName: "Copy name",
+			checkout: "Check out",
 		},
 		remotes: {
 			title: "Remotes",

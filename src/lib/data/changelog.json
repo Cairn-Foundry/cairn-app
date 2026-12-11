@@ -1,5 +1,22 @@
 [
 	{
+		"version": "1.2.1",
+		"date": "",
+		"summary": {
+			"en": "A branch can be checked out from its label in the Git graph.",
+			"fr": "Une branche se bascule depuis son étiquette dans le graphe Git."
+		},
+		"changes": [
+			{
+				"kind": "added",
+				"text": {
+					"en": "Right-clicking a branch label in the Git graph offers to check it out, on the main repository of a project. A remote branch is checked out under its local name, and uncommitted changes or a branch already open in an instance are handled as in the branch switcher.",
+					"fr": "Un clic droit sur l'étiquette d'une branche dans le graphe Git propose de basculer dessus, sur le dépôt principal d'un projet. Une branche distante est récupérée sous son nom local, et des modifications en cours ou une branche déjà ouverte dans une instance sont gérées comme dans le sélecteur de branche."
+				}
+			}
+		]
+	},
+	{
 		"version": "1.2.0",
 		"date": "2026-11-23",
 		"summary": {

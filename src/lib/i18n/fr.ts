@@ -1968,6 +1968,7 @@ export const fr = {
 				"Cette branche contient des commits fusionnés nulle part. Activez l'option de forçage pour la supprimer malgré tout.",
 			chipMenuLabel: "Actions sur la branche",
 			copyName: "Copier le nom",
+			checkout: "Basculer sur cette branche",
 		},
 		remotes: {
 			title: "Distants",
