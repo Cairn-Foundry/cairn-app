@@ -1,14 +1,33 @@
-# Cairn Foundry
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.png">
+    <img alt="Cairn Foundry: your editor, terminal, git and coding agent, in one window" src="docs/images/banner-light.png">
+  </picture>
+</p>
 
 Cairn Foundry is a desktop workspace for developing with an AI coding agent. It puts the
 editor, the terminal, git, and the agent conversation in the same window, and it
 isolates each piece of work in its own git worktree so several tasks can run at
 the same time without stepping on each other.
 
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-dark.webp">
+    <img alt="Demo: a task opens in its own worktree, an agent writes the change in the terminal, then the diff is read, staged and committed" src="docs/images/demo-light.webp">
+  </picture>
+</p>
+
 Built with [Tauri v2](https://tauri.app) (Rust backend) and
 [SvelteKit](https://kit.svelte.dev) (frontend). Licensed under AGPL-3.0-only.
 
 ## What it does
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/story-dark.png">
+    <img alt="One worktree for each task, the agent you already use, a diff to read before you keep it, and a commit without leaving" src="docs/images/story-light.png">
+  </picture>
+</p>
 
 - **Projects and instances.** A project is a git repository. An instance is a
   unit of work inside it, backed by its own worktree, with its own editor tabs,
