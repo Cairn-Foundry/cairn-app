@@ -1,5 +1,22 @@
 [
 	{
+		"version": "1.2.1",
+		"date": "",
+		"summary": {
+			"en": "The Git graph keeps loading older commits after a tab switch.",
+			"fr": "Le graphe Git continue de charger les commits plus anciens après un changement d'onglet."
+		},
+		"changes": [
+			{
+				"kind": "fixed",
+				"text": {
+					"en": "Scrolling down the Git graph after leaving it for another tab and coming back loads the older commits again, instead of stopping as if the history had ended until the graph was refreshed.",
+					"fr": "Faire défiler le graphe Git après l'avoir quitté pour un autre onglet puis y être revenu charge de nouveau les commits plus anciens, au lieu de s'arrêter comme si l'historique était terminé jusqu'à une actualisation du graphe."
+				}
+			}
+		]
+	},
+	{
 		"version": "1.2.0",
 		"date": "2026-11-23",
 		"summary": {

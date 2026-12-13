@@ -548,6 +548,33 @@ describe("loadMoreGraph", () => {
 		expect(get(git).graphPaging).toBe("idle");
 	});
 
+	/**
+	 * Back on the Graph tab, the list is reloaded to one page while a sync
+	 * started earlier lands with the longer list: the page asked from the short
+	 * one only repeats rows, and must not end the history.
+	 */
+	it("keeps the scroll armed when a reload grew the list under the page", async () => {
+		let resolvePage: (rows: ReturnType<typeof graphRow>[]) => void = () => {};
+		service.getGraph.mockReturnValueOnce(
+			new Promise((resolve) => {
+				resolvePage = resolve;
+			}),
+		);
+		const loading = loadMoreGraph();
+		service.getGraph.mockResolvedValueOnce([...page("a"), ...page("b")]);
+		await syncGraph();
+		expect(get(git).graph).toHaveLength(40);
+		resolvePage(page("b"));
+		await loading;
+		expect(get(git).graph).toHaveLength(40);
+		expect(get(git).graphHasMore).toBe(true);
+		expect(get(git).graphPaging).toBe("idle");
+		service.getGraph.mockResolvedValue(page("c"));
+		await loadMoreGraph();
+		expect(service.getGraph).toHaveBeenLastCalledWith(WORKTREE, 20, 40);
+		expect(get(git).graph).toHaveLength(60);
+	});
+
 	it("reports a failed page instead of swallowing it", async () => {
 		service.getGraph.mockRejectedValue(new Error("boom"));
 		await loadMoreGraph();
