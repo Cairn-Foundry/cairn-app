@@ -1959,6 +1959,7 @@
         commits={state.graph}
         stashes={state.graphStashes}
         localBranches={state.branches}
+        railWidth={$currentProjectViewState.gitGraphRailWidth}
         currentBranch={state.currentBranch}
         instances={projectInstances}
         selectedHash={selectedCommit?.hash ?? ''}
@@ -1972,6 +1973,7 @@
         on:selectCommit={(e) => selectCommit(e.detail)}
         on:selectStash={(e) => openStashFromGraph(e.detail)}
         on:branchAction={(e) => openBranchAction(e.detail)}
+        on:railWidthChange={(e) => updateProjectViewState({ gitGraphRailWidth: e.detail })}
         on:refresh={() => refreshGraph()}
         on:commitAction={handleCommitAction}
       />

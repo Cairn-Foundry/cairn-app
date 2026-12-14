@@ -1,5 +1,29 @@
 [
 	{
+		"version": "1.2.1",
+		"date": "",
+		"summary": {
+			"en": "A wider, scrollable commit graph.",
+			"fr": "Un graphe de commits plus large et défilable."
+		},
+		"changes": [
+			{
+				"kind": "added",
+				"text": {
+					"en": "The branch lanes of the Git graph can be widened by dragging the edge of their column (double-click for the default width), and the lanes that still do not fit scroll sideways with Shift + wheel or a horizontal swipe.",
+					"fr": "Les branches du graphe Git peuvent être élargies en faisant glisser le bord de leur colonne (double-clic pour revenir à la largeur par défaut), et celles qui ne tiennent toujours pas défilent latéralement avec Maj + molette ou un glissement horizontal."
+				}
+			},
+			{
+				"kind": "fixed",
+				"text": {
+					"en": "The fade at the edge of a clipped Git graph no longer shows as a dark band on highlighted rows.",
+					"fr": "Le fondu au bord d'un graphe Git tronqué n'apparaît plus comme une bande sombre sur les lignes surlignées."
+				}
+			}
+		]
+	},
+	{
 		"version": "1.2.0",
 		"date": "2026-11-23",
 		"summary": {

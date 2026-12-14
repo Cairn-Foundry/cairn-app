@@ -37,6 +37,7 @@ const DEFAULT: ProjectUiState = {
 	gitChangesSearch: "",
 	gitLogSearch: "",
 	gitStagedSearch: "",
+	gitGraphRailWidth: 0,
 	referencesPanelOpen: false,
 	referencesQuery: "",
 };
@@ -120,12 +121,15 @@ export function applyProjectState(id: string): void {
 	);
 }
 
-/** Patches the fields no ui store owns (the git search boxes) on the active project. */
+/** Patches the fields no ui store owns (the git search boxes, the graph's rail width) on the active project. */
 export function updateProjectViewState(
 	patch: Partial<
 		Pick<
 			ProjectUiState,
-			"gitChangesSearch" | "gitLogSearch" | "gitStagedSearch"
+			| "gitChangesSearch"
+			| "gitLogSearch"
+			| "gitStagedSearch"
+			| "gitGraphRailWidth"
 		>
 	>,
 ): void {
