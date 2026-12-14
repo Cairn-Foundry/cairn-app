@@ -311,6 +311,19 @@ export interface SearchMatch {
 	matchEnd: number;
 }
 
+/** A file whose name holds the query; the offsets index into its base name. */
+export interface NameMatch {
+	path: string;
+	matchStart: number;
+	matchEnd: number;
+}
+
+/** What a search found: files by name, and lines by content. */
+export interface SearchResults {
+	names: NameMatch[];
+	matches: SearchMatch[];
+}
+
 /** Search filters; the globs are empty strings when the user set none. */
 export interface SearchOptions {
 	caseSensitive: boolean;
@@ -319,13 +332,13 @@ export interface SearchOptions {
 	excludeGlob: string;
 }
 
-/** Content search under a root; the options are flattened into the IPC payload. */
+/** Name and content search under a root; the options are flattened into the IPC payload. */
 export async function searchInFiles(
 	root: string,
 	query: string,
 	opts: SearchOptions,
-): Promise<SearchMatch[]> {
-	return invoke<SearchMatch[]>("search_in_files", {
+): Promise<SearchResults> {
+	return invoke<SearchResults>("search_in_files", {
 		root,
 		query,
 		caseSensitive: opts.caseSensitive,

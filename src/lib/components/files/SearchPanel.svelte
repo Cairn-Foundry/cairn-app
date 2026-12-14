@@ -11,7 +11,7 @@
   import { tick } from 'svelte';
   import Icon from '#lib/components/Icon.svelte';
   import { t } from '#lib/i18n';
-  import { searchInFiles, type SearchMatch } from '#lib/services/file-service';
+  import { searchInFiles, type NameMatch, type SearchMatch } from '#lib/services/file-service';
   import { SEARCH_DEBOUNCE_MS } from '#lib/utils/timing';
   import { virtualWindow } from '#lib/utils/virtual-window';
   import { basename, parentPathOf } from '#lib/utils/files/files-tree';
@@ -26,6 +26,7 @@
   interface GroupedResult {
     path: string;
     filename: string;
+    nameMatch: NameMatch | null;
     matches: SearchMatch[];
     collapsed: boolean;
   }
@@ -52,6 +53,7 @@
   let showFilters = false;
 
   let results: SearchMatch[] = [];
+  let names: NameMatch[] = [];
   let groups: GroupedResult[] = [];
   let searching = false;
   let error = '';
@@ -77,25 +79,27 @@
     showFilters = s.showFilters;
   }
 
-  /** Buckets flat matches per file, preserving the order the backend returned them in. */
-  function groupResults(matches: SearchMatch[]): GroupedResult[] {
-    const map = new Map<string, SearchMatch[]>();
-    for (const m of matches) {
-      if (!map.has(m.path)) map.set(m.path, []);
-      map.get(m.path)!.push(m);
-    }
-    return Array.from(map.entries()).map(([path, ms]) => ({
-      path,
-      filename: basename(path),
-      matches: ms,
-      collapsed: false,
-    }));
+  /** Buckets the name and line hits per file, in the order the backend returned them. */
+  function groupResults(nameHits: NameMatch[], matches: SearchMatch[]): GroupedResult[] {
+    const map = new Map<string, GroupedResult>();
+    const groupOf = (path: string) => {
+      let group = map.get(path);
+      if (!group) {
+        group = { path, filename: basename(path), nameMatch: null, matches: [], collapsed: false };
+        map.set(path, group);
+      }
+      return group;
+    };
+    for (const n of nameHits) groupOf(n.path).nameMatch = n;
+    for (const m of matches) groupOf(m.path).matches.push(m);
+    return Array.from(map.values());
   }
 
   /** Runs the search, discarding the answer if the query or worktree moved on meanwhile. */
   async function runSearch() {
     if (hidden || !worktreePath || !query.trim()) {
       results = [];
+      names = [];
       groups = [];
       return;
     }
@@ -103,19 +107,21 @@
     searching = true;
     error = '';
     try {
-      const matches = await searchInFiles(worktreePath, query, {
+      const found = await searchInFiles(worktreePath, query, {
         caseSensitive,
         isRegex,
         includeGlob,
         excludeGlob,
       });
       if (token !== searchToken) return;
-      results = matches;
-      groups = groupResults(results);
+      results = found.matches;
+      names = found.names;
+      groups = groupResults(names, results);
     } catch (e) {
       if (token !== searchToken) return;
       error = String(e);
       results = [];
+      names = [];
       groups = [];
     } finally {
       if (token === searchToken) searching = false;
@@ -133,6 +139,7 @@
     lastWorktreePath = worktreePath;
     searchToken++;
     results = [];
+    names = [];
     groups = [];
     error = '';
     applyState(worktreePath ? (savedStates.get(worktreePath) ?? DEFAULT_STATE) : DEFAULT_STATE);
@@ -154,6 +161,12 @@
 
   function toggleGroup(path: string) {
     groups = groups.map(g => g.path === path ? { ...g, collapsed: !g.collapsed } : g);
+  }
+
+  /** A file found by its name alone has no lines to fold: its header opens it. */
+  function pickGroup(group: GroupedResult) {
+    if (group.matches.length === 0) onOpen(group.path, 1, 1);
+    else toggleGroup(group.path);
   }
 
   /**
@@ -196,9 +209,15 @@
     return [trimmed.slice(0, s), trimmed.slice(s, e), trimmed.slice(e)];
   }
 
+  function highlightName(group: GroupedResult): [string, string, string] {
+    const { filename, nameMatch } = group;
+    if (!nameMatch) return [filename, '', ''];
+    return [filename.slice(0, nameMatch.matchStart), filename.slice(nameMatch.matchStart, nameMatch.matchEnd), filename.slice(nameMatch.matchEnd)];
+  }
+
   function collapseAll() { groups = groups.map(g => ({ ...g, collapsed: true })); }
 
-  $: resultCount = results.length;
+  $: resultCount = results.length + names.length;
   $: fileCount = groups.length;
   $: capped = resultCount >= 2000;
   // The global search is what the editor's minimap marks; a closed panel clears them.
@@ -300,17 +319,20 @@
     <div style="height:{resultWin.padTop}px"></div>
     {#each visibleRows as row (row.kind === 'header' ? `h:${row.group.path}` : `m:${row.match.path}:${row.match.line}:${row.match.col}`)}
       {#if row.kind === 'header'}
+        {@const [namePre, nameHit, namePost] = highlightName(row.group)}
         <button
           type="button"
           class="result-file-header"
-          on:click={() => toggleGroup(row.group.path)}
+          on:click={() => pickGroup(row.group)}
           title={row.group.path}
         >
           <Icon name={row.group.collapsed ? 'chev-r' : 'chev-d'} size={12} />
           <Icon name="file-code" size={13} />
-          <span class="result-filename">{row.group.filename}</span>
+          <span class="result-filename">{namePre}{#if nameHit}<span class="result-name-hit">{nameHit}</span>{/if}{namePost}</span>
           <span class="result-dir">{parentPathOf(row.group.path)}</span>
-          <span class="result-count">{row.group.matches.length}</span>
+          {#if row.group.matches.length > 0}
+            <span class="result-count">{row.group.matches.length}</span>
+          {/if}
         </button>
       {:else}
         {@const [pre, hit, post] = highlightMatch(row.match)}
@@ -558,7 +580,7 @@
   .result-pre, .result-post { color: var(--fg-3); }
   .result-match:hover .result-pre,
   .result-match:hover .result-post { color: var(--fg-1); }
-  .result-hit {
+  .result-hit, .result-name-hit {
     color: var(--fg-0);
     background: oklch(0.55 0.18 70 / 0.35);
     border-radius: 2px;
