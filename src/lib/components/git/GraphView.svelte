@@ -705,16 +705,23 @@
 
         {#if chips.length > 0}
           <div class="chips-strip" style="padding-left:{railW + 4}px">
-            {#each row.belowLanes.filter((bl) => laneX(bl.idx) - railOffset >= 0 && laneX(bl.idx) - railOffset < railW) as bl}
-              <div
-                class="chips-lane-line"
-                class:branch-line={!!bl.branch}
-                style="left:{laneX(bl.idx) - railOffset - 1}px; background:{bl.color}"
-                role="presentation"
-                on:mousemove={bl.branch ? (e) => showBranchTip(e, bl.branch) : undefined}
-                on:mouseleave={bl.branch ? hideBranchTip : undefined}
-              ></div>
-            {/each}
+            <div
+              class="chips-rails"
+              class:clipped-start={clippedStart}
+              class:clipped-end={clippedEnd}
+              style="width:{railW}px"
+            >
+              {#each row.belowLanes.filter((bl) => laneX(bl.idx) - railOffset > -COL_W && laneX(bl.idx) - railOffset < railW + COL_W) as bl}
+                <div
+                  class="chips-lane-line"
+                  class:branch-line={!!bl.branch}
+                  style="left:{laneX(bl.idx) - railOffset - 1}px; background:{bl.color}"
+                  role="presentation"
+                  on:mousemove={bl.branch ? (e) => showBranchTip(e, bl.branch) : undefined}
+                  on:mouseleave={bl.branch ? hideBranchTip : undefined}
+                ></div>
+              {/each}
+            </div>
             {#each chips as chip}
               {@const linkedInstance = branchToInstance.get(chip.label)}
               {@const isTag = chip.kind === 'tag'}
@@ -1080,9 +1087,12 @@
     height: 36px;
   }
 
+  /* Every clipping box of a row uses clip, never hidden: WebKitGTK takes an
+     overflow: hidden box whose content overflows for a scroll area of its own,
+     and a wheel over it no longer scrolls the list. */
   .graph-rails {
     flex-shrink: 0;
-    overflow: hidden;
+    overflow: clip;
     height: 36px;
     position: relative;
   }
@@ -1090,9 +1100,12 @@
      as a graph that simply ends. A mask rather than a gradient overlay: the
      row behind changes colour on hover, selection and the current branch,
      and an overlay painted in one colour showed as a dark band on the others. */
-  .graph-rails.clipped-end { mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent); }
-  .graph-rails.clipped-start { mask-image: linear-gradient(to right, transparent, #000 14px); }
-  .graph-rails.clipped-start.clipped-end {
+  .graph-rails.clipped-end,
+  .chips-rails.clipped-end { mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent); }
+  .graph-rails.clipped-start,
+  .chips-rails.clipped-start { mask-image: linear-gradient(to right, transparent, #000 14px); }
+  .graph-rails.clipped-start.clipped-end,
+  .chips-rails.clipped-start.clipped-end {
     mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent);
   }
 
@@ -1156,7 +1169,7 @@
     font-family: var(--font-ui);
     color: var(--fg-2);
     white-space: nowrap;
-    overflow: hidden;
+    overflow: clip;
     text-overflow: ellipsis;
     letter-spacing: -0.01em;
   }
@@ -1169,9 +1182,16 @@
     gap: 4px;
     padding: 2px 10px 6px 0;
     position: relative;
-    /* The lane lines are positioned against the full rail width, so the strip
-       has to clip them the way the rail column does. */
-    overflow: hidden;
+    overflow: clip;
+  }
+  /* The lanes running past the chips, clipped and faded like the rail column
+     above them, so a lane half out of the column ends the same on both. */
+  .chips-rails {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    overflow: clip;
   }
   .chips-lane-line {
     position: absolute;
@@ -1297,7 +1317,7 @@
     font-family: var(--font-ui);
     color: var(--fg-3);
     white-space: nowrap;
-    overflow: hidden;
+    overflow: clip;
     text-overflow: ellipsis;
     max-width: 80px;
   }

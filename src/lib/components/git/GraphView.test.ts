@@ -898,6 +898,21 @@ describe("the rail column", () => {
 		expect(rails().classList.contains("clipped-start")).toBe(true);
 	});
 
+	/** A lane half out of the column ends the same under the chips as beside the message. */
+	it("clips and fades the lanes under the chips like the column above", async () => {
+		const commits = wide();
+		commits[0] = commit("t0", ["root"], { refs: ["origin/feature"] });
+		mount({ commits });
+		const under = () => document.querySelector(".chips-rails") as HTMLElement;
+		expect(under().style.width).toBe("180px");
+		expect(under().classList.contains("clipped-end")).toBe(true);
+		await fireEvent.wheel(
+			document.querySelector(".graph-scroll") as HTMLElement,
+			{ deltaY: 50, shiftKey: true, clientX: 20 },
+		);
+		expect(under().classList.contains("clipped-start")).toBe(true);
+	});
+
 	it("leaves an ordinary wheel to the list", async () => {
 		mount({ commits: wide() });
 		await fireEvent.wheel(

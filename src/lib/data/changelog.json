@@ -20,6 +20,13 @@
 					"en": "The fade at the edge of a clipped Git graph no longer shows as a dark band on highlighted rows.",
 					"fr": "Le fondu au bord d'un graphe Git tronqué n'apparaît plus comme une bande sombre sur les lignes surlignées."
 				}
+			},
+			{
+				"kind": "fixed",
+				"text": {
+					"en": "The mouse wheel scrolls the Git graph again with the pointer over the branch lanes, a commit message or its labels, where it used to do nothing.",
+					"fr": "La molette fait de nouveau défiler le graphe Git avec le pointeur au-dessus des branches, d'un message de commit ou de ses étiquettes, où elle ne faisait plus rien."
+				}
 			}
 		]
 	},
