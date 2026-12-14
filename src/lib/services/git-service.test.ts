@@ -554,7 +554,7 @@ const FORWARDERS: [
 		"checkoutBranch",
 		() => checkoutBranch(WT, "feat"),
 		"git_checkout_branch",
-		{ worktreePath: WT, branchName: "feat" },
+		{ worktreePath: WT, branchName: "feat", ignoreOtherWorktrees: false },
 	],
 	[
 		"createBranch",

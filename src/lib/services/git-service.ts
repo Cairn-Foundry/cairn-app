@@ -535,12 +535,21 @@ export async function getCurrentBranch(worktreePath: string): Promise<string> {
 	return invoke("git_current_branch", { worktreePath });
 }
 
-/** Switches branch; fails rather than discarding conflicting local changes. */
+/**
+ * Switches branch; fails rather than discarding conflicting local changes.
+ * `ignoreOtherWorktrees` lifts git's refusal to check out a branch another
+ * worktree already holds, leaving both on it.
+ */
 export async function checkoutBranch(
 	worktreePath: string,
 	branchName: string,
+	ignoreOtherWorktrees = false,
 ): Promise<void> {
-	return invoke("git_checkout_branch", { worktreePath, branchName });
+	return invoke("git_checkout_branch", {
+		worktreePath,
+		branchName,
+		ignoreOtherWorktrees,
+	});
 }
 
 /** Creates a branch off `fromBranch` and checks it out. */

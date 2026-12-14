@@ -1754,10 +1754,21 @@ pub async fn git_current_branch(worktree_path: String) -> Result<String, GitErro
 
 #[tauri::command]
 /// Switches branch.
-pub async fn git_checkout_branch(worktree_path: String, branch_name: String) -> Result<(), GitError> {
+pub async fn git_checkout_branch(
+    worktree_path: String,
+    branch_name: String,
+    ignore_other_worktrees: bool,
+) -> Result<(), GitError> {
     reject_option_like(&branch_name)?;
     let expanded = expand(&worktree_path);
-    let out = git_cmd(&expanded).args(["checkout", &branch_name]).output()?;
+    let mut cmd = git_cmd(&expanded);
+    cmd.arg("checkout");
+    // git refuses a branch another worktree holds; the flag lifts that refusal,
+    // and the caller is the one that warned about the two checkouts it leaves.
+    if ignore_other_worktrees {
+        cmd.arg("--ignore-other-worktrees");
+    }
+    let out = cmd.arg(&branch_name).output()?;
     if !out.status.success() {
         return Err(GitError::from_process(&out));
     }
@@ -4008,7 +4019,21 @@ diff --git a/two.txt b/two.txt
     async fn checkout_rejects_dash_prefixed_ref() {
         let repo = TempRepo::new();
         repo.commit("a.txt", "a\n", "init");
-        assert!(git_checkout_branch(repo.wt(), "-rf".into()).await.is_err());
+        assert!(git_checkout_branch(repo.wt(), "-rf".into(), false).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn checkout_refuses_a_branch_another_worktree_holds_unless_forced() {
+        let repo = TempRepo::new();
+        repo.commit("a.txt", "a\n", "init");
+        repo.git(&["branch", "feature"]);
+        // Inside the repository directory, so Drop takes the linked worktree too.
+        let linked = repo.path.join("linked");
+        repo.git(&["worktree", "add", "-q", linked.to_str().unwrap(), "feature"]);
+
+        assert!(git_checkout_branch(repo.wt(), "feature".into(), false).await.is_err());
+        assert!(git_checkout_branch(repo.wt(), "feature".into(), true).await.is_ok());
+        assert_eq!(git_current_branch(repo.wt()).await.unwrap(), "feature");
     }
 
     #[tokio::test]

@@ -120,7 +120,10 @@ export const fr = {
 		branchInUse: (name: string) =>
 			`La branche ${name} est déjà rattachée à une autre instance.`,
 		branchInWorktree: (name: string, path: string) =>
-			`La branche ${name} est déjà extraite dans le worktree ${path}. Adoptez plutôt ce worktree.`,
+			`La branche ${name} est déjà extraite dans le worktree ${path}. Ouvrez plutôt ce worktree.`,
+		branchInInstance: (name: string) =>
+			`La branche ${name} appartient à une autre instance. Ouvrez-la plutôt.`,
+		heldLabel: "Worktree",
 		ticketId: "ID du ticket",
 		ticketIdPlaceholder: "FEAT-42, BUG-118, ...",
 		title: "Titre",
@@ -1803,6 +1806,9 @@ export const fr = {
 			searchPlaceholder: "Filtrer ou créer une branche",
 			empty: "Aucune branche",
 			create: (from: string) => `Créer une branche depuis ${from}`,
+			heldLabel: "Worktree",
+			heldBy: (path: string) =>
+				`Déjà extraite dans ${path}. Ouvre ce worktree au lieu de basculer celui-ci.`,
 		},
 		dirtyWorktree: {
 			heading: "Modifications non validées",
@@ -1819,6 +1825,10 @@ export const fr = {
 			descriptionUnknown:
 				"Cette branche est extraite dans un worktree qui ne correspond à aucune instance connue :",
 			openInstance: "Ouvrir l'instance",
+			adoptWorktree: "Adopter le worktree",
+			force: "Extraire quand même",
+			forceWarning:
+				"L'extraire ici aussi laisse deux worktrees sur la même branche : un commit fait dans l'un déplace la branche sous l'autre, qui continue d'afficher le commit qu'il n'a plus.",
 		},
 		unstagedChanges: "Modifications non indexées",
 		stagedForCommit: "Indexé pour le commit",

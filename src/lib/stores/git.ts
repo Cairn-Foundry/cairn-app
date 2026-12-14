@@ -1039,10 +1039,15 @@ export async function loadBranches(
 }
 
 /** Switches the worktree to an existing branch. */
-export async function checkoutBranch(branchName: string): Promise<void> {
+export async function checkoutBranch(
+	branchName: string,
+	ignoreOtherWorktrees = false,
+): Promise<void> {
 	const wt = worktree();
 	if (!wt) return;
-	await mutate(() => gitService.checkoutBranch(wt, branchName));
+	await mutate(() =>
+		gitService.checkoutBranch(wt, branchName, ignoreOtherWorktrees),
+	);
 	await Promise.all([refreshStatus(), refreshLog(), syncGraph()]);
 }
 

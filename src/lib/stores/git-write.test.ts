@@ -1490,7 +1490,7 @@ const worktreeWrites: {
 		name: "checkoutBranch",
 		run: () => checkoutBranch("feat"),
 		call: () => service.checkoutBranch,
-		args: [WORKTREE, "feat"],
+		args: [WORKTREE, "feat", false],
 	},
 	{
 		name: "createBranch",

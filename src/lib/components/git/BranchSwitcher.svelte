@@ -9,6 +9,7 @@
    * branch, prefilled with what was typed in the search. Surfaced on the base instance, whose branch is the
    * repository's own rather than a worktree the instance owns.
    */
+  import { createEventDispatcher } from 'svelte';
   import CopyButton from '#lib/components/CopyButton.svelte';
   import CreateBranchModal from '#lib/components/git/CreateBranchModal.svelte';
   import BranchInUseModal from '#lib/components/git/BranchInUseModal.svelte';
@@ -21,9 +22,13 @@
   import { instances } from '#lib/stores/instance';
   import { activateInstance, activeProject } from '#lib/stores/project';
   import { toGitError } from '#lib/services/git-service';
+  import { type UnclaimedWorktree, listUnclaimedWorktrees } from '#lib/services/instance-service';
   import type { Instance } from '#lib/types/instance';
   import { clickOutside } from '#lib/utils/click-outside';
+  import { type BranchHolder, findBranchHolder, instanceAtPath } from '#lib/utils/git/branch-holder';
   import { worktreeInUsePath } from '#lib/utils/git/git-error';
+
+  const dispatch = createEventDispatcher<{ adoptWorktree: { worktree: string } }>();
 
   let isOpen = false;
   let isSwitching = false;
@@ -31,6 +36,8 @@
   let inUse: { branch: string; worktreePath: string; instance: Instance | null } | null = null;
   let dirty: string | null = null;
   let isStashing = false;
+  let isForcing = false;
+  let unclaimed: UnclaimedWorktree[] = [];
   let query = '';
   let searchEl: HTMLInputElement | null = null;
   let triggerEl: HTMLButtonElement | null = null;
@@ -46,6 +53,13 @@
   );
   $: hasMatches = matches.length > 0 || remoteMatches.length > 0;
 
+  /**
+   * Which worktree holds each branch, so a held one says so in the list and
+   * leads there on click rather than through a checkout git is going to refuse.
+   */
+  $: holderOf = (branch: string): BranchHolder | null =>
+    findBranchHolder(branch, $instances, unclaimed, $activeProject?.path);
+
   /** `origin/feat/x` checks out as `feat/x`; git creates the tracking branch on the spot. */
   function localNameOf(remote: string): string {
     return remote.split('/').slice(1).join('/');
@@ -60,6 +74,7 @@
     const rect = triggerEl?.getBoundingClientRect();
     if (rect) menuPos = { top: rect.bottom + 4, left: rect.left };
     void refreshBranches();
+    void refreshWorktrees();
     queueMicrotask(() => searchEl?.focus());
   }
 
@@ -78,10 +93,33 @@
     }
   }
 
+  /**
+   * A worktree can appear while the menu is open - from a terminal, or another
+   * window - so the list is read on every opening rather than once.
+   */
+  async function refreshWorktrees() {
+    const project = $activeProject;
+    if (!project) return;
+    try {
+      unclaimed = (await listUnclaimedWorktrees(project.id, project.path)) ?? [];
+    } catch {
+      unclaimed = [];
+    }
+  }
+
   async function pick(branch: string, isRemote = false) {
     isOpen = false;
     const target = isRemote ? localNameOf(branch) : branch;
     if (target === current || isSwitching) return;
+    // A branch another worktree holds is somewhere to go, not a checkout to
+    // attempt: the modal opens on what is known rather than on git's refusal.
+    // A remote branch is checked out under its local name, which is the one
+    // a worktree can be holding.
+    const holder = holderOf(target);
+    if (holder) {
+      inUse = { branch: target, worktreePath: holder.path, instance: holder.instance };
+      return;
+    }
     isSwitching = true;
     try {
       await checkoutBranch(target);
@@ -133,7 +171,7 @@
     const path = worktreeInUsePath(err.raw);
     if (path) {
       clearGitError();
-      inUse = { branch, worktreePath: path, instance: instanceAt(path) };
+      inUse = { branch, worktreePath: path, instance: instanceAtPath(path, $instances) };
       return;
     }
     if (err.code === 'dirty_worktree') {
@@ -142,19 +180,34 @@
     }
   }
 
-  /** The instance owning a worktree, matched on its path as git printed it. */
-  function instanceAt(path: string): Instance | null {
-    const wanted = normalizePath(path);
-    return $instances.find((i) => normalizePath(i.worktreePath) === wanted) ?? null;
-  }
-
-  function normalizePath(path: string): string {
-    return path.replace(/\\/g, '/').replace(/\/+$/, '');
-  }
-
   async function openInUseInstance(instance: Instance) {
     inUse = null;
     await activateInstance(instance.projectId, instance.id);
+  }
+
+  /** The worktree stands for no instance yet, so the way in is to make one. */
+  function adoptInUseWorktree(worktree: string) {
+    inUse = null;
+    dispatch('adoptWorktree', { worktree });
+  }
+
+  /**
+   * Checks the branch out despite the other worktree. git allows it behind
+   * `--ignore-other-worktrees`; the modal says what it costs before this runs.
+   */
+  async function forceCheckout() {
+    const target = inUse?.branch;
+    if (!target || isForcing) return;
+    isForcing = true;
+    try {
+      await checkoutBranch(target, true);
+      inUse = null;
+    } catch (e) {
+      inUse = null;
+      showModalOrKeepBanner(target, e);
+    } finally {
+      isForcing = false;
+    }
   }
 </script>
 
@@ -163,8 +216,11 @@
     branch={inUse.branch}
     worktreePath={inUse.worktreePath}
     instance={inUse.instance}
+    {isForcing}
     on:close={() => (inUse = null)}
     on:open={(e) => openInUseInstance(e.detail)}
+    on:adopt={(e) => adoptInUseWorktree(e.detail)}
+    on:force={forceCheckout}
   />
 {/if}
 
@@ -221,9 +277,24 @@
         </div>
         <div class="branch-menu-list" bind:this={listEl}>
           {#each matches as branch (branch)}
-            <button class="branch-menu-item {branch === current ? 'active' : ''}" on:click={() => pick(branch)}>
+            {@const holder = holderOf(branch)}
+            <button
+              class="branch-menu-item {branch === current ? 'active' : ''}"
+              title={holder
+                ? (t('git.branchSwitcher.heldBy') as (path: string) => string)(holder.path)
+                : ''}
+              on:click={() => pick(branch)}
+            >
               <Icon name="branch" size={11}/>
               <span class="branch-name">{branch}</span>
+              {#if holder}
+                <span class="branch-held">
+                  {holder.kind === 'instance'
+                    ? holder.instance.ticket.id
+                    : t('git.branchSwitcher.heldLabel')}
+                  <Icon name="chev-r" size={10}/>
+                </span>
+              {/if}
             </button>
           {/each}
           {#if remoteMatches.length > 0}
@@ -327,6 +398,23 @@
   }
   .branch-menu-search { flex-shrink: 0; }
   .branch-menu-item.active { color: var(--accent); }
+
+  /* A branch held elsewhere stays reachable: the badge says the row leads out
+     of this worktree rather than switching it. */
+  .branch-held {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 2px;
+    max-width: 90px;
+    margin-left: auto;
+    padding-left: 6px;
+    overflow: hidden;
+    color: var(--fg-3);
+    font-size: 10.5px;
+    white-space: nowrap;
+  }
+  .branch-held :global(svg) { flex-shrink: 0; }
 
   .branch-menu-group {
     padding: 6px 7px 3px;

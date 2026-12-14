@@ -20,6 +20,12 @@ vi.mock("#lib/stores/instance", async (importOriginal) => ({
 }));
 
 const listBranchesDetailed = vi.fn<(...a: unknown[]) => unknown>();
+const activateInstance = vi.fn();
+vi.mock("#lib/stores/project", async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	activateInstance: (...a: unknown[]) => activateInstance(...a),
+}));
+
 const listUnclaimedWorktrees = vi.fn<(...a: unknown[]) => unknown>();
 const suggestBaseBranches = vi.fn<(...a: unknown[]) => unknown>();
 vi.mock("#lib/services/instance-service", async (importOriginal) => ({
@@ -118,15 +124,23 @@ function ticket(overrides: Partial<Ticket> = {}): Ticket {
 function mount(props: Record<string, unknown> = {}) {
 	const onCreate = vi.fn();
 	const onClose = vi.fn();
+	const onOpen = vi.fn();
 	render(CreateInstance, {
 		props: { initialBranch: "", ...props },
 		events: {
 			create: (e: CustomEvent) => onCreate(e.detail),
 			close: () => onClose(),
+			open: (e: CustomEvent) => onOpen(e.detail),
 		},
 	});
-	return { onCreate, onClose };
+	return { onCreate, onClose, onOpen };
 }
+
+/** Rows carry a badge beside the name, so they are found by the name alone. */
+const branchItem = (name: string) =>
+	branchItems().find(
+		(b) => b.querySelector(".branch-name")?.textContent?.trim() === name,
+	) as HTMLButtonElement;
 
 const primary = () =>
 	document.querySelector(".modal-foot .btn.primary") as HTMLButtonElement;
@@ -207,6 +221,7 @@ beforeEach(() => {
 		},
 		{ path: "/home/someone/detached", branch: null },
 	]);
+	activateInstance.mockReset();
 	suggestBaseBranches.mockReset().mockResolvedValue([]);
 	listBranchesDetailed
 		.mockReset()
@@ -739,15 +754,23 @@ describe("CreateInstance", () => {
 		});
 
 		/** A local branch already taken cannot even be picked. */
-		it("refuses to offer a local branch another instance uses", async () => {
-			instancesStore.set([instance("i1", "p1", { branch: "develop" })]);
-			mount();
+		/**
+		 * A branch another instance holds cannot become a second worktree, but
+		 * the instance that has it is where the user meant to go.
+		 */
+		it("sends a local branch another instance uses to that instance", async () => {
+			const held = instance("i1", "p1", { branch: "develop" });
+			instancesStore.set([held]);
+			const { onOpen } = mount();
 			await settle();
 			await toExistingStep();
-			const taken = branchItems().find(
-				(b) => b.textContent?.trim() === "develop",
-			) as HTMLButtonElement;
-			expect(taken.disabled).toBe(true);
+			const taken = branchItem("develop");
+			expect(taken.disabled).toBe(false);
+			expect(taken.querySelector(".branch-held")).not.toBeNull();
+			await userEvent.click(taken);
+			await settle();
+			expect(activateInstance).toHaveBeenCalledWith("p1", "i1");
+			expect(onOpen).toHaveBeenCalledWith({ instanceId: "i1" });
 		});
 
 		/**
@@ -771,8 +794,11 @@ describe("CreateInstance", () => {
 			expect(primary().disabled).toBe(true);
 		});
 
-		/** Cutting a second worktree for it would clear the first one away. */
-		it("refuses a branch a worktree left on disk still holds", async () => {
+		/**
+		 * Cutting a second worktree for it would clear the first one away, so the
+		 * row moves to the panel that adopts that worktree instead.
+		 */
+		it("sends a branch a worktree holds to the panel that adopts it", async () => {
 			listBranchesDetailed.mockResolvedValue({
 				local: ["main", "fix/PORE-3243-mikrotik-casing"],
 				remote: [],
@@ -780,11 +806,14 @@ describe("CreateInstance", () => {
 			mount();
 			await settle();
 			await toExistingStep();
-			const held = branchItems().find(
-				(b) => b.textContent?.trim() === "fix/PORE-3243-mikrotik-casing",
-			) as HTMLButtonElement;
-			expect(held.disabled).toBe(true);
+			const held = branchItem("fix/PORE-3243-mikrotik-casing");
+			expect(held.disabled).toBe(false);
 			expect(held.title).toContain("/home/someone/elsewhere");
+			await userEvent.click(held);
+			await settle();
+			expect(
+				branchItems().find((b) => b.classList.contains("active"))?.textContent,
+			).toContain("/home/someone/elsewhere");
 		});
 
 		it("allows a branch nothing else uses", async () => {
@@ -1052,6 +1081,30 @@ describe("CreateInstance", () => {
 			await userEvent.click(primary());
 			await settle();
 		}
+
+		/**
+		 * Opened on a worktree - from the branch switcher, which had nothing but
+		 * its path - the dialog lands on it with the mode already settled.
+		 */
+		it("opens straight on the worktree it was given", async () => {
+			mount({ initialWorktree: "/home/someone/elsewhere/" });
+			// Reading the worktrees is one await past what mounting already does.
+			await settle();
+			await settle();
+			expect(worktreeItems()).toHaveLength(2);
+			expect(
+				worktreeItems().find((w) => w.classList.contains("active"))
+					?.textContent,
+			).toContain("/home/someone/elsewhere");
+		});
+
+		it("ignores a worktree that is no longer there", async () => {
+			mount({ initialWorktree: "/home/someone/gone" });
+			await settle();
+			await settle();
+			expect(worktreeItems()).toHaveLength(0);
+			expect(stepLabel()).toContain("Mode");
+		});
 
 		it("offers adopting a worktree as its own way in", async () => {
 			mount();

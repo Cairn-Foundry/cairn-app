@@ -18,7 +18,7 @@
   import Skeleton from '#lib/components/Skeleton.svelte';
   import Spinner from '#lib/components/Spinner.svelte';
   import { t } from '#lib/i18n';
-  import { activeProject } from '#lib/stores/project';
+  import { activateInstance, activeProject } from '#lib/stores/project';
   import { adoptWorktree, spawnInstance, instances } from '#lib/stores/instance';
   import { type BaseSuggestion, type UnclaimedWorktree, listBranchesDetailed, listUnclaimedWorktrees, suggestBaseBranches } from '#lib/services/instance-service';
   import { fetch as gitFetch } from '#lib/services/git-service';
@@ -39,6 +39,7 @@
   import type { Ticket, TicketQuery } from '#lib/types/integrations';
   import type { Instance, InstanceTicket } from '#lib/types/instance';
   import { matchesSearch } from '#lib/utils/files/files-search';
+  import { type BranchHolder, findBranchHolder, normalizeWorktreePath } from '#lib/utils/git/branch-holder';
   import { DEFAULT_BRANCH_TEMPLATE, isTicketKey, renderBranchTemplate, slugSegment, ticketFromBranch, titleSlug } from '#lib/utils/integrations/branch-template';
   import { AiAssistError, runOneShotShaped } from '#lib/services/ai-assist-service';
   import { isAssistCliInstalled, loadCliProviders } from '#lib/stores/cli-providers';
@@ -46,10 +47,16 @@
   import { buildBranchNamePrompt } from '#lib/utils/integrations/prompts';
 
   export let initialBranch = '';
+  /** Worktree to adopt, when the modal was opened on one held by no instance. */
+  export let initialWorktree = '';
   /** Preselected ticket when the modal is opened from the tickets overview. */
   export let initialTicket: Ticket | null = null;
 
-  const dispatch = createEventDispatcher<{ close: void; create: { instanceId: string } }>();
+  const dispatch = createEventDispatcher<{
+    close: void;
+    create: { instanceId: string };
+    open: { instanceId: string };
+  }>();
 
   /**
    * Which panels a mode walks through, in order. What the wizard asks first is
@@ -249,6 +256,18 @@
     void suggestTicket(match);
   }
 
+  /** Preselects the worktree the modal was opened on, skipping the mode panel. */
+  async function applyInitialWorktree() {
+    await loadUnclaimedWorktrees();
+    const wanted = normalizeWorktreePath(initialWorktree);
+    const match = unclaimed.find((w) => normalizeWorktreePath(w.path) === wanted);
+    if (!match) return;
+    mode = 'worktree';
+    selectedWorktree = match.path;
+    step = 1;
+    void suggestTicket(match.branch ?? '');
+  }
+
   onMount(async () => {
     const project = $activeProject;
     if (project) {
@@ -263,7 +282,8 @@
     }
     if ($settings.aiEnabled) void loadCliProviders();
     await loadBranchList();
-    if (initialBranch) applyInitialBranch();
+    if (initialWorktree) await applyInitialWorktree();
+    else if (initialBranch) applyInitialBranch();
     if (initialTicket) {
       ticketMode = 'ticket';
       pickTicket(initialTicket);
@@ -470,6 +490,26 @@
   $: adoptable = unclaimed.filter(w => !!w.branch);
 
   $: worktreeOf = (branch: string) => unclaimed.find(w => w.branch === branch)?.path ?? '';
+
+  /**
+   * What already holds a branch. A held branch cannot become a second worktree,
+   * so its row leads to the holder instead of selecting the branch.
+   */
+  $: holderOf = (branch: string): BranchHolder | null =>
+    findBranchHolder(branch, $instances, unclaimed, $activeProject?.path);
+
+  async function goToHolder(holder: BranchHolder) {
+    if (holder.kind === 'instance') {
+      await activateInstance(holder.instance.projectId, holder.instance.id);
+      dispatch('open', { instanceId: holder.instance.id });
+      return;
+    }
+    mode = 'worktree';
+    selectedWorktree = holder.path;
+    step = 1;
+    branchSearch = '';
+    void suggestTicket(unclaimed.find((w) => w.path === holder.path)?.branch ?? '');
+  }
 
   $: effectiveBranch = mode === 'create' ? branchName : existingLocalName;
 
@@ -1094,21 +1134,26 @@
                 {#if localMatches.length > 0}
                   <div class="branch-group-label">{t('createInstance.localBranches')}</div>
                   {#each localMatches as b (b)}
-                    {@const inUse = $instances.some(i => i.branch === b)}
-                    {@const heldBy = worktreeOf(b)}
+                    {@const holder = holderOf(b)}
                     <button
                       class="branch-item {existingBranch === b ? 'active' : ''}"
-                      disabled={inUse || !!heldBy}
-                      title={inUse
-                        ? (t('createInstance.branchInUse') as (name: string) => string)(b)
-                        : heldBy
-                          ? (t('createInstance.branchInWorktree') as (name: string, path: string) => string)(b, heldBy)
-                          : ''}
-                      on:click={() => existingBranch = b}
+                      title={holder
+                        ? holder.kind === 'instance'
+                          ? (t('createInstance.branchInInstance') as (name: string) => string)(b)
+                          : (t('createInstance.branchInWorktree') as (name: string, path: string) => string)(b, holder.path)
+                        : ''}
+                      on:click={() => holder ? goToHolder(holder) : existingBranch = b}
                     >
                       <Icon name="branch" size={13}/>
                       <span class="branch-name">{b}</span>
-                      {#if existingBranch === b}<Icon name="check" size={12}/>{/if}
+                      {#if holder}
+                        <span class="branch-held">
+                          {holder.kind === 'instance' ? holder.instance.ticket.id : t('createInstance.heldLabel')}
+                          <Icon name="chev-r" size={11}/>
+                        </span>
+                      {:else if existingBranch === b}
+                        <Icon name="check" size={12}/>
+                      {/if}
                     </button>
                   {/each}
                 {/if}
@@ -1580,6 +1625,22 @@
   .branch-item:disabled { opacity: 0.45; cursor: not-allowed; }
   .branch-item:disabled:hover { background: none; color: var(--fg-2); }
   .branch-name { flex: 1; }
+
+  /* A branch held elsewhere stays reachable: the badge says the row leads to
+     the holder rather than picking the branch. */
+  .branch-held {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 3px;
+    overflow: hidden;
+    max-width: 110px;
+    color: var(--fg-4);
+    font-family: var(--font-ui);
+    font-size: 10.5px;
+    white-space: nowrap;
+  }
+  .branch-held :global(svg) { flex-shrink: 0; }
 
   /* Adopted worktrees: the path matters as much as the branch, so the row
      carries both, the branch reading as the title. */

@@ -4,20 +4,29 @@
 -->
 <script lang="ts">
   /**
-   * Shown when a branch cannot be checked out because another worktree already
-   * holds it. When that worktree belongs to a known instance, the way out is to
-   * open it rather than to free the branch.
+   * Shown when a branch is already held by another worktree. The way out is to
+   * go there: the instance when one stands for the worktree, otherwise adopting
+   * it as a new instance. Checking the branch out a second time stays possible,
+   * behind what it costs.
    */
   import { createEventDispatcher } from 'svelte';
   import Icon from '#lib/components/Icon.svelte';
+  import Spinner from '#lib/components/Spinner.svelte';
   import { t } from '#lib/i18n';
   import type { Instance } from '#lib/types/instance';
 
   export let branch: string;
   export let worktreePath: string;
   export let instance: Instance | null;
+  /** The forced checkout is a git call: the button animates while it runs. */
+  export let isForcing = false;
 
-  const dispatch = createEventDispatcher<{ close: void; open: Instance }>();
+  const dispatch = createEventDispatcher<{
+    close: void;
+    open: Instance;
+    adopt: string;
+    force: void;
+  }>();
 </script>
 
 <!-- svelte-ignore a11y-no-noninteractive-element-interactions -->
@@ -51,15 +60,30 @@
         </div>
       {:else}
         <p class="biu-desc">{t('git.branchInUse.descriptionUnknown')}</p>
-        <code class="biu-path">{worktreePath}</code>
+        <code class="biu-path selectable">{worktreePath}</code>
       {/if}
+      <p class="biu-force-note">{t('git.branchInUse.forceWarning')}</p>
     </div>
     <div class="modal-foot">
+      <button
+        class="btn ghost danger"
+        disabled={isForcing}
+        on:click={() => dispatch('force')}
+      >
+        {#if isForcing}
+          <Spinner size={12} trackColor="var(--stroke-1)" color="var(--danger)"/>
+        {/if}
+        {t('git.branchInUse.force')}
+      </button>
       <div class="spacer"></div>
       <button class="btn ghost" on:click={() => dispatch('close')}>{t('common.cancel')}</button>
       {#if instance}
         <button class="btn primary" on:click={() => instance && dispatch('open', instance)}>
           <Icon name="chev-r" size={14}/> {t('git.branchInUse.openInstance')}
+        </button>
+      {:else}
+        <button class="btn primary" on:click={() => dispatch('adopt', worktreePath)}>
+          <Icon name="chev-r" size={14}/> {t('git.branchInUse.adoptWorktree')}
         </button>
       {/if}
     </div>
@@ -113,5 +137,12 @@
     font-size: 11.5px;
     color: var(--fg-2);
     overflow-wrap: anywhere;
+  }
+
+  .biu-force-note {
+    margin: 12px 0 0;
+    font-size: 12px;
+    color: var(--fg-3);
+    line-height: 1.55;
   }
 </style>

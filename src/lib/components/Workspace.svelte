@@ -229,7 +229,7 @@
     goLanguageServers: void;
     goProviders: void;
     goGitSettings: void;
-    createInstance: { branch?: string };
+    createInstance: { branch?: string; worktree?: string };
     reorderTabs: string[];
   }>();
 
@@ -686,7 +686,7 @@
       </div>
 
       {#if isBaseInstance(activeInstance.id)}
-        <BranchSwitcher />
+        <BranchSwitcher on:adoptWorktree={(e) => dispatch('createInstance', { worktree: e.detail.worktree })} />
       {:else}
         <div class="instance-title">
           <span class="ticket-name">{activeInstance.ticket.title}</span>

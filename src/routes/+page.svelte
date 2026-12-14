@@ -73,6 +73,7 @@
   let homeSettingsTab: string = 'general';
   let showCreate = false;
   let createFromBranch = '';
+  let createFromWorktree = '';
   let createFromTicket: Ticket | null = null;
   let mounted = false;
 
@@ -429,6 +430,7 @@
   async function handleStartTicket(detail: { projectId: string; ticket: Ticket }) {
     await handleOpenProject(detail.projectId);
     createFromBranch = '';
+    createFromWorktree = '';
     createFromTicket = detail.ticket;
     showCreate = true;
   }
@@ -660,7 +662,7 @@
       on:goShortcuts={() => { homeOpenSection = 'settings'; homeOpenSettingsTab = 'shortcuts'; goScreen('home'); }}
       on:goLanguageServers={() => { homeOpenSection = 'settings'; homeOpenSettingsTab = 'languageServers'; goScreen('home'); }}
       on:goGitSettings={() => { homeOpenSection = 'settings'; homeOpenSettingsTab = 'git'; goScreen('home'); }}
-      on:createInstance={(e) => { createFromBranch = e.detail?.branch ?? ''; showCreate = true; }}
+      on:createInstance={(e) => { createFromBranch = e.detail?.branch ?? ''; createFromWorktree = e.detail?.worktree ?? ''; showCreate = true; }}
     />
     {/if}
   </div>
@@ -672,11 +674,19 @@
   {#if showCreate}
     <CreateInstance
       initialBranch={createFromBranch}
+      initialWorktree={createFromWorktree}
       initialTicket={createFromTicket}
-      on:close={() => { showCreate = false; createFromTicket = null; }}
+      on:close={() => { showCreate = false; createFromTicket = null; createFromWorktree = ''; }}
+      on:open={() => {
+        showCreate = false;
+        createFromTicket = null;
+        createFromWorktree = '';
+        screen = 'workspace';
+      }}
       on:create={() => {
         showCreate = false;
         createFromTicket = null;
+        createFromWorktree = '';
         screen = 'workspace';
         const firstStep = get(settings).workflowTabs
           .filter(t => t.enabled)
