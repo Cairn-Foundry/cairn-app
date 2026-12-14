@@ -2307,6 +2307,10 @@ export const fr = {
 					title: "Branche déjà utilisée",
 					hint: "Cette branche est déjà extraite dans un autre worktree. Ouvrez l'instance correspondante pour y travailler.",
 				},
+				tag_exists: {
+					title: "Le tag existe déjà",
+					hint: "Choisissez un autre nom.",
+				},
 				branch_not_merged: {
 					title: "Branche non entièrement fusionnée",
 					hint: "Cette branche porte des commits qui n'existent nulle part ailleurs. La supprimer les perdrait.",

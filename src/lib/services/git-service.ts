@@ -106,6 +106,7 @@ export const GIT_ERROR_CODES = [
 	"branch_exists",
 	"branch_in_use",
 	"branch_not_merged",
+	"tag_exists",
 	"ref_not_found",
 	"no_disk_space",
 	"invalid_ref",
@@ -132,7 +133,7 @@ export function isKnownGitErrorCode(code: string): code is GitErrorCode {
 }
 
 /** Shape check only: the code is not verified against GIT_ERROR_CODES. */
-function isGitError(value: unknown): value is GitError {
+export function isGitError(value: unknown): value is GitError {
 	return (
 		typeof value === "object" &&
 		value !== null &&

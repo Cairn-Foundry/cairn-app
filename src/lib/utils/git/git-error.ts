@@ -5,8 +5,10 @@ import { type TranslationKey, t } from "#lib/i18n";
 import {
 	type GitError,
 	type GitErrorCode,
+	isGitError,
 	isKnownGitErrorCode,
 } from "#lib/services/git-service";
+import { errorMessage } from "#lib/utils/error-message";
 
 /** A one-click recovery the banner can offer for a given error code. */
 export type GitErrorAction = "setUpstream" | "pullThenPush" | "removeLock";
@@ -39,6 +41,19 @@ export function describeGitError(error: GitError): DescribedGitError {
 		raw: error.raw,
 		action: ACTIONS[code] ?? null,
 	};
+}
+
+/**
+ * One line for a dialog that failed on a git write: the translated title of a
+ * classified error, git's own output when it fell back to `unknown`.
+ */
+export function gitErrorText(error: unknown): string {
+	if (!isGitError(error)) return errorMessage(error);
+	const described = describeGitError(error);
+	if (isKnownGitErrorCode(error.code) && error.code !== "unknown") {
+		return described.title;
+	}
+	return described.raw.trim() || described.title;
 }
 
 /**

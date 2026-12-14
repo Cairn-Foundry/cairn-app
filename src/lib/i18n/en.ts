@@ -2271,6 +2271,10 @@ export const en = {
 					title: "Branch already in use",
 					hint: "This branch is already checked out in another worktree. Open the matching instance to work on it.",
 				},
+				tag_exists: {
+					title: "Tag already exists",
+					hint: "Pick another name.",
+				},
 				branch_not_merged: {
 					title: "Branch not fully merged",
 					hint: "This branch carries commits that exist nowhere else. Deleting it would lose them.",
