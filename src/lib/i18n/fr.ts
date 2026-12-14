@@ -1938,6 +1938,8 @@ export const fr = {
 		graphNoResults: "Aucun résultat ne correspond à votre recherche.",
 		graphLoadFailed: "Les commits suivants n'ont pas pu être chargés.",
 		graphLoadRetry: "Réessayer",
+		graphRailResize:
+			"Faites glisser pour élargir le graphe, double-cliquez pour revenir à la largeur par défaut. Maj + molette le fait défiler latéralement.",
 		branchList: {
 			create: "Créer une branche",
 			createFrom: "Créer depuis",

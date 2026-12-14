@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Benjamin Bonneton and the Cairn Foundry contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { render } from "@testing-library/svelte";
+import { fireEvent, render } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { tick } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -40,6 +40,7 @@ function mount(props: Record<string, unknown> = {}) {
 		loadMore: vi.fn(),
 		searchToggle: vi.fn(),
 		refresh: vi.fn(),
+		railWidthChange: vi.fn(),
 	};
 	const result = render(GraphView, {
 		props: { commits: [], currentBranch: "main", ...props },
@@ -831,5 +832,102 @@ describe("virtualised rows", () => {
 			0,
 		);
 		expect(padding).toBe((many.length - rows().length) * 36);
+	});
+});
+
+describe("the rail column", () => {
+	/** Twelve branches side by side: 12 lanes, wider than the default column. */
+	const wide = () => [
+		...Array.from({ length: 12 }, (_, i) => commit(`t${i}`, ["root"])),
+		commit("root"),
+	];
+	const rails = () => document.querySelector(".graph-rails") as HTMLElement;
+	const resizer = () => document.querySelector(".rail-resizer") as HTMLElement;
+	const svgShift = () =>
+		(document.querySelector(".graph-svg") as SVGElement).style.transform;
+
+	beforeEach(() => {
+		HTMLElement.prototype.setPointerCapture ??= () => {};
+	});
+
+	it("starts at the default width and follows the one the user chose", async () => {
+		const { rerender } = mount({ commits: wide() });
+		expect(rails().style.width).toBe("180px");
+		await rerender({ railWidth: 240 });
+		expect(rails().style.width).toBe("240px");
+	});
+
+	it("never grows wider than the rails themselves", () => {
+		mount({ commits: wide(), railWidth: 2000 });
+		expect(rails().style.width).toBe(`${12 * 22 + 11 + 4}px`);
+	});
+
+	it("reports the width it was dragged to", async () => {
+		const { railWidthChange } = mount({ commits: wide() });
+		await fireEvent.pointerDown(resizer(), { clientX: 300, pointerId: 1 });
+		await fireEvent.pointerMove(resizer(), { clientX: 360, pointerId: 1 });
+		expect(rails().style.width).toBe("240px");
+		await fireEvent.pointerUp(resizer(), { clientX: 360, pointerId: 1 });
+		expect(railWidthChange).toHaveBeenCalledWith(240);
+	});
+
+	it("goes back to the default width on a double click", async () => {
+		const { railWidthChange } = mount({ commits: wide(), railWidth: 240 });
+		await fireEvent.dblClick(resizer());
+		expect(railWidthChange).toHaveBeenCalledWith(0);
+	});
+
+	it("widens by one lane from the keyboard", async () => {
+		const { railWidthChange } = mount({ commits: wide() });
+		await fireEvent.keyDown(resizer(), { key: "ArrowRight" });
+		expect(railWidthChange).toHaveBeenCalledWith(202);
+	});
+
+	it("scrolls the hidden lanes into view with Shift + wheel", async () => {
+		mount({ commits: wide() });
+		expect(rails().classList.contains("clipped-end")).toBe(true);
+		await fireEvent.wheel(
+			document.querySelector(".graph-scroll") as HTMLElement,
+			{
+				deltaY: 50,
+				shiftKey: true,
+				clientX: 20,
+			},
+		);
+		expect(svgShift()).toBe("translateX(-50px)");
+		expect(rails().classList.contains("clipped-start")).toBe(true);
+	});
+
+	/** A lane half out of the column ends the same under the chips as beside the message. */
+	it("clips and fades the lanes under the chips like the column above", async () => {
+		const commits = wide();
+		commits[0] = commit("t0", ["root"], { refs: ["origin/feature"] });
+		mount({ commits });
+		const under = () => document.querySelector(".chips-rails") as HTMLElement;
+		expect(under().style.width).toBe("180px");
+		expect(under().classList.contains("clipped-end")).toBe(true);
+		await fireEvent.wheel(
+			document.querySelector(".graph-scroll") as HTMLElement,
+			{ deltaY: 50, shiftKey: true, clientX: 20 },
+		);
+		expect(under().classList.contains("clipped-start")).toBe(true);
+	});
+
+	it("leaves an ordinary wheel to the list", async () => {
+		mount({ commits: wide() });
+		await fireEvent.wheel(
+			document.querySelector(".graph-scroll") as HTMLElement,
+			{
+				deltaY: 50,
+				clientX: 20,
+			},
+		);
+		expect(svgShift()).toBe("translateX(0px)");
+	});
+
+	it("has nothing to resize or scroll when every lane fits", () => {
+		mount({ commits: [commit("b", ["a"]), commit("a")] });
+		expect(rails().classList.contains("clipped-end")).toBe(false);
+		expect(rails().style.width).not.toBe("180px");
 	});
 });

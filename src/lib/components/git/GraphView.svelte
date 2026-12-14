@@ -19,6 +19,7 @@
   import { formatDateTimeFull, relativeTime } from '#lib/utils/format';
   import { SEARCH_DEBOUNCE_MS } from '#lib/utils/timing';
   import { reusablePrefix } from '#lib/utils/git/graph-cache';
+  import { clampRailOffset, fitRail, MIN_RAIL_W } from '#lib/utils/git/graph-rails';
   import { spliceStashes, stashIndexOf } from '#lib/utils/git/graph-stashes';
   import { virtualWindow } from '#lib/utils/virtual-window';
   import { clickOutside } from '#lib/utils/click-outside';
@@ -34,6 +35,8 @@
    * reads as remote.
    */
   export let localBranches: string[] = [];
+  /** Width the user dragged the rail column to; 0 for the default. */
+  export let railWidth = 0;
   export let currentBranch: string;
   export let instances: Instance[] = [];
   export let selectedHash = '';
@@ -42,7 +45,7 @@
   /** Reads a commit's message body for the hover card; without it the card shows the subject only. */
   export let fetchBody: ((hash: string) => Promise<string>) | null = null;
 
-  const dispatch = createEventDispatcher<{ switchInstance: Instance; createInstanceFromRef: string; selectCommit: GitGraphCommit; selectStash: number; branchAction: BranchRequest; loadMore: void; searchToggle: boolean; refresh: void; commitAction: { action: CommitAction; commit: GitGraphCommit } }>();
+  const dispatch = createEventDispatcher<{ switchInstance: Instance; createInstanceFromRef: string; selectCommit: GitGraphCommit; selectStash: number; branchAction: BranchRequest; railWidthChange: number; loadMore: void; searchToggle: boolean; refresh: void; commitAction: { action: CommitAction; commit: GitGraphCommit } }>();
 
   let menuCommit: GitGraphCommit | null = null;
   let menuX = 0;
@@ -107,11 +110,66 @@
      rather than none: a zero would leave only the overscan on screen. */
   let viewportH = 0;
 
+  let viewportW = 0;
+
   function measureViewport(node: HTMLElement) {
-    const observer = new ResizeObserver(() => { viewportH = node.clientHeight; });
+    const observer = new ResizeObserver(() => { viewportH = node.clientHeight; viewportW = node.clientWidth; });
     observer.observe(node);
     viewportH = node.clientHeight;
+    viewportW = node.clientWidth;
     return { destroy: () => observer.disconnect() };
+  }
+
+  /* --- Rail column: dragged wider, scrolled sideways ----------------------- */
+
+  /** What the messages keep when the rail column is dragged wide. */
+  const MIN_MESSAGE_W = 240;
+  let railScroll = 0;
+  let dragW: number | null = null;
+  let dragStartX = 0;
+  let dragStartW = 0;
+
+  function startRailDrag(e: PointerEvent) {
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    e.preventDefault();
+    dragStartX = e.clientX;
+    dragStartW = railW;
+    dragW = railW;
+  }
+
+  function moveRailDrag(e: PointerEvent) {
+    if (dragW === null) return;
+    dragW = Math.max(1, dragStartW + e.clientX - dragStartX);
+  }
+
+  function endRailDrag() {
+    if (dragW === null) return;
+    dispatch('railWidthChange', railW);
+    dragW = null;
+  }
+
+  function nudgeRail(e: KeyboardEvent) {
+    const step = e.key === 'ArrowRight' ? COL_W : e.key === 'ArrowLeft' ? -COL_W : 0;
+    if (!step) return;
+    e.preventDefault();
+    dispatch('railWidthChange', Math.max(1, railW + step));
+  }
+
+  /**
+   * A sideways wheel (or Shift + wheel) over the rails scrolls them all at
+   * once; anywhere else, and when nothing is hidden, the wheel is left alone.
+   */
+  function railWheel(node: HTMLElement) {
+    const onWheel = (e: WheelEvent) => {
+      if (fullSvgW <= railW) return;
+      if (e.clientX - node.getBoundingClientRect().left > railW) return;
+      const sideways = Math.abs(e.deltaX) > Math.abs(e.deltaY);
+      if (!sideways && !e.shiftKey) return;
+      e.preventDefault();
+      railScroll = clampRailOffset(railOffset + (sideways ? e.deltaX : e.deltaY), fullSvgW, railW);
+    };
+    node.addEventListener('wheel', onWheel, { passive: false });
+    return { destroy: () => node.removeEventListener('wheel', onWheel) };
   }
 
   /* --- Hover card --------------------------------------------------------- */
@@ -253,7 +311,6 @@
   const HALF   = COL_W / 2;
   const DOT_R  = 4;
   const STROKE = 2;
-  const MAX_RAIL_W = 180;
 
   const PALETTE = [
     '#6b9eff',
@@ -513,9 +570,12 @@
   // The rails are drawn at their full width so they stay aligned from one row
   // to the next, but the column they sit in is capped: past a certain number
   // of branches they would take the whole panel and squeeze the commit message
-  // out of existence. Beyond the cap the rails scroll horizontally instead.
-  $: railW = Math.min(fullSvgW, MAX_RAIL_W);
-  $: railsClipped = fullSvgW > railW;
+  // out of existence. The user drags the column wider, and what still does not
+  // fit scrolls sideways, every row by the same offset.
+  $: railW = fitRail(fullSvgW, dragW ?? railWidth, viewportW > 0 ? viewportW - MIN_MESSAGE_W : Infinity);
+  $: railOffset = clampRailOffset(railScroll, fullSvgW, railW);
+  $: clippedStart = railOffset > 0;
+  $: clippedEnd = railOffset < fullSvgW - railW;
 
   // Set of commit hashes reachable from the current branch HEAD
   $: currentBranchAncestors = (() => {
@@ -558,7 +618,8 @@
     </button>
   </div>
 
-  <div class="graph-scroll" bind:this={scroller} use:measureViewport on:scroll={handleScroll}>
+  <div class="graph-body">
+  <div class="graph-scroll" bind:this={scroller} use:measureViewport use:railWheel on:scroll={handleScroll}>
     {#if win.padTop > 0}<div style="height:{win.padTop}px"></div>{/if}
     {#each visibleRows as row (row.commit.hash)}
       {@const chips = parseRefs(row.commit.refs)}
@@ -586,7 +647,8 @@
         <div class="graph-row">
           <div
             class="graph-rails"
-            class:is-clipped={railsClipped}
+            class:clipped-start={clippedStart}
+            class:clipped-end={clippedEnd}
             style="width:{railW}px"
           >
           <svg
@@ -594,7 +656,7 @@
             width={fullSvgW}
             height={ROW_H}
             viewBox="0 0 {fullSvgW} {ROW_H}"
-            style="width:{fullSvgW}px"
+            style="width:{fullSvgW}px; transform:translateX({-railOffset}px)"
           >
             {#each row.paths as p}
               <path
@@ -643,16 +705,23 @@
 
         {#if chips.length > 0}
           <div class="chips-strip" style="padding-left:{railW + 4}px">
-            {#each row.belowLanes.filter((bl) => laneX(bl.idx) < railW) as bl}
-              <div
-                class="chips-lane-line"
-                class:branch-line={!!bl.branch}
-                style="left:{laneX(bl.idx) - 1}px; background:{bl.color}"
-                role="presentation"
-                on:mousemove={bl.branch ? (e) => showBranchTip(e, bl.branch) : undefined}
-                on:mouseleave={bl.branch ? hideBranchTip : undefined}
-              ></div>
-            {/each}
+            <div
+              class="chips-rails"
+              class:clipped-start={clippedStart}
+              class:clipped-end={clippedEnd}
+              style="width:{railW}px"
+            >
+              {#each row.belowLanes.filter((bl) => laneX(bl.idx) - railOffset > -COL_W && laneX(bl.idx) - railOffset < railW + COL_W) as bl}
+                <div
+                  class="chips-lane-line"
+                  class:branch-line={!!bl.branch}
+                  style="left:{laneX(bl.idx) - railOffset - 1}px; background:{bl.color}"
+                  role="presentation"
+                  on:mousemove={bl.branch ? (e) => showBranchTip(e, bl.branch) : undefined}
+                  on:mouseleave={bl.branch ? hideBranchTip : undefined}
+                ></div>
+              {/each}
+            </div>
             {#each chips as chip}
               {@const linkedInstance = branchToInstance.get(chip.label)}
               {@const isTag = chip.kind === 'tag'}
@@ -714,6 +783,29 @@
         <Spinner size={12} trackColor="var(--bg-3)" color="var(--fg-3)"/>
       </div>
     {/if}
+  </div>
+  {#if rows.length > 0}
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex a11y_no_noninteractive_element_interactions -->
+    <div
+      class="rail-resizer"
+      class:is-dragging={dragW !== null}
+      style="left:{railW}px"
+      role="separator"
+      aria-orientation="vertical"
+      aria-valuemin={MIN_RAIL_W}
+      aria-valuemax={Math.max(MIN_RAIL_W, Math.round(fullSvgW))}
+      aria-valuenow={railW}
+      aria-label={t('git.graphRailResize') as string}
+      title={t('git.graphRailResize') as string}
+      tabindex="0"
+      on:pointerdown={startRailDrag}
+      on:pointermove={moveRailDrag}
+      on:pointerup={endRailDrag}
+      on:pointercancel={endRailDrag}
+      on:dblclick={() => dispatch('railWidthChange', 0)}
+      on:keydown={nudgeRail}
+    ></div>
+  {/if}
   </div>
 </div>
 
@@ -995,22 +1087,62 @@
     height: 36px;
   }
 
+  /* Every clipping box of a row uses clip, never hidden: WebKitGTK takes an
+     overflow: hidden box whose content overflows for a scroll area of its own,
+     and a wheel over it no longer scrolls the list. */
   .graph-rails {
     flex-shrink: 0;
-    overflow: hidden;
+    overflow: clip;
     height: 36px;
     position: relative;
   }
   /* A fade marks the rails that do not fit, so a clipped graph does not read
-     as a graph that simply ends. */
-  .graph-rails.is-clipped::after {
+     as a graph that simply ends. A mask rather than a gradient overlay: the
+     row behind changes colour on hover, selection and the current branch,
+     and an overlay painted in one colour showed as a dark band on the others. */
+  .graph-rails.clipped-end,
+  .chips-rails.clipped-end { mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent); }
+  .graph-rails.clipped-start,
+  .chips-rails.clipped-start { mask-image: linear-gradient(to right, transparent, #000 14px); }
+  .graph-rails.clipped-start.clipped-end,
+  .chips-rails.clipped-start.clipped-end {
+    mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+  }
+
+  .graph-body {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* The edge of the rail column, always drawn so it can be found; dragging it
+     widens the column, a double click brings the default width back. */
+  .rail-resizer {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 7px;
+    margin-left: -3px;
+    z-index: 2;
+    cursor: col-resize;
+    touch-action: none;
+  }
+  .rail-resizer::before {
     content: '';
     position: absolute;
-    inset: 0 0 0 auto;
-    width: 14px;
-    background: linear-gradient(to right, transparent, var(--bg-2));
-    pointer-events: none;
+    top: 0;
+    bottom: 0;
+    left: 3px;
+    width: 1px;
+    background: var(--stroke-0);
+    transition: background .12s;
   }
+  .rail-resizer:hover::before,
+  .rail-resizer:focus-visible::before,
+  .rail-resizer.is-dragging::before { background: var(--accent); }
+  .rail-resizer:focus-visible { outline: none; }
 
   .graph-svg {
     display: block;
@@ -1037,7 +1169,7 @@
     font-family: var(--font-ui);
     color: var(--fg-2);
     white-space: nowrap;
-    overflow: hidden;
+    overflow: clip;
     text-overflow: ellipsis;
     letter-spacing: -0.01em;
   }
@@ -1050,9 +1182,16 @@
     gap: 4px;
     padding: 2px 10px 6px 0;
     position: relative;
-    /* The lane lines are positioned against the full rail width, so the strip
-       has to clip them the way the rail column does. */
-    overflow: hidden;
+    overflow: clip;
+  }
+  /* The lanes running past the chips, clipped and faded like the rail column
+     above them, so a lane half out of the column ends the same on both. */
+  .chips-rails {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    overflow: clip;
   }
   .chips-lane-line {
     position: absolute;
@@ -1178,7 +1317,7 @@
     font-family: var(--font-ui);
     color: var(--fg-3);
     white-space: nowrap;
-    overflow: hidden;
+    overflow: clip;
     text-overflow: ellipsis;
     max-width: 80px;
   }

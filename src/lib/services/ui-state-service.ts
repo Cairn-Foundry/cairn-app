@@ -23,6 +23,8 @@ export interface ProjectUiState {
 	gitChangesSearch: string;
 	gitLogSearch: string;
 	gitStagedSearch: string;
+	/** Width the commit graph's rail column was dragged to; 0 for the default. */
+	gitGraphRailWidth: number;
 	referencesPanelOpen: boolean;
 	referencesQuery: string;
 }

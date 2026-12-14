@@ -1910,6 +1910,8 @@ export const en = {
 		graphNoResults: "No results match your search.",
 		graphLoadFailed: "The next commits could not be loaded.",
 		graphLoadRetry: "Retry",
+		graphRailResize:
+			"Drag to widen the graph, double-click for the default width. Shift + wheel scrolls it sideways.",
 		branchList: {
 			create: "Create branch",
 			createFrom: "Create from",
