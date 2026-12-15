@@ -1,5 +1,22 @@
 [
 	{
+		"version": "1.2.1",
+		"date": "",
+		"summary": {
+			"en": "Cherry-pick keeps its name in French.",
+			"fr": "Le cherry-pick garde son nom en français."
+		},
+		"changes": [
+			{
+				"kind": "changed",
+				"text": {
+					"en": "The French interface says cherry-pick, the term git and developers use, instead of « picorer ».",
+					"fr": "L'interface en français dit cherry-pick, le terme de git et des développeurs, au lieu de « picorer »."
+				}
+			}
+		]
+	},
+	{
 		"version": "1.2.0",
 		"date": "2026-11-23",
 		"summary": {
