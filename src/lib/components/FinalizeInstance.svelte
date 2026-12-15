@@ -16,8 +16,9 @@
   import Skeleton from '#lib/components/Skeleton.svelte';
   import DeleteInstanceModal from '#lib/components/home/DeleteInstanceModal.svelte';
   import MergeRequestForm from '#lib/components/git/MergeRequestForm.svelte';
-  import { t } from '#lib/i18n';
+  import { type TranslationKey, t } from '#lib/i18n';
   import type { Instance } from '#lib/types/instance';
+  import type { MergeRequestState } from '#lib/types/integrations';
   import type { BranchDivergence } from '#lib/services/git-service';
   import {
     git,
@@ -34,6 +35,7 @@
   import { hasForge, hasTracker, projectBindings } from '#lib/stores/integrations';
   import { loadMergeRequest, mergeRequests, mergeRequestStateFor } from '#lib/stores/merge-request';
   import { loadTicket, ticketStateFor, tickets, transitionTicketToStatus } from '#lib/stores/tracker';
+  import { landedReason } from '#lib/utils/git/branch-landed';
   import { describeGitError } from '#lib/utils/git/git-error';
   import { buildMergeRequestUrl } from '#lib/utils/git/remote-url';
 
@@ -53,6 +55,8 @@
   let deleteError: string | null = null;
   let isMrFormOpen = false;
   let hasTransitionFailed = false;
+  /** Set by hand for a merge git kept no trace of: a squash of several commits. */
+  let markedMerged = false;
 
   $: state = $git;
   $: counts = $gitFileCounts;
@@ -72,9 +76,37 @@
     : null;
   $: gitError = state.error ? describeGitError(state.error) : null;
 
+  /**
+   * Being behind the base only matters while something is still waiting to land
+   * there. Once the work is in, the base moved past the branch and no rebase
+   * brings anything back, so neither the sync step nor the ones after it have
+   * anything left to ask.
+   */
+  $: landed = landedReason({
+    baseRef,
+    aheadOfBase: divergence?.ahead ?? 0,
+    mergeRequestState: mergeRequest?.state ?? null,
+    markedByHand: markedMerged,
+  });
+
+  /**
+   * The work is known to have landed, rather than the branch merely holding
+   * nothing of its own - which a branch that was never worked on does too.
+   */
+  $: isMerged = landed === 'mergeRequest' || landed === 'marked';
+
+  /** A merge request that is no longer open must not still read as open. */
+  function handoffKey(state: MergeRequestState): TranslationKey {
+    if (state === 'merged') return 'finalizeInstance.steps.handoff.existingMerged';
+    if (state === 'closed') return 'finalizeInstance.steps.handoff.existingClosed';
+    return 'finalizeInstance.steps.handoff.existing';
+  }
+
   $: commitDone = counts.total === 0;
-  $: syncDone = commitDone && opKind === 'none' && behindBase === 0;
-  $: pushDone = syncDone && hasUpstream && ahead === 0;
+  $: syncDone = commitDone && opKind === 'none' && (behindBase === 0 || landed !== null);
+  // Merging often deletes the branch on the remote, which drops the upstream
+  // this step waits for; nothing is left unpublished either way.
+  $: pushDone = syncDone && ahead === 0 && (hasUpstream || isMerged);
   $: closeDone = isArchivedInstance(instance);
 
   $: stepStates = {
@@ -264,8 +296,12 @@
                   {(t('finalizeInstance.steps.sync.conflicts') as (n: number) => string)(conflictCount)}
                 {:else if !baseRef}
                   {(t('finalizeInstance.steps.sync.noBase') as (base: string) => string)(instance.baseBranch)}
-                {:else if stepStates.sync}
+                {:else if behindBase === 0}
                   {(t('finalizeInstance.steps.sync.upToDate') as (base: string) => string)(baseRef)}
+                {:else if landed === 'contained'}
+                  {(t('finalizeInstance.steps.sync.contained') as (base: string) => string)(baseRef)}
+                {:else if landed}
+                  {(t('finalizeInstance.steps.sync.merged') as (base: string) => string)(baseRef)}
                 {:else}
                   {(t('finalizeInstance.steps.sync.behind') as (n: number, base: string) => string)(behindBase, baseRef)}
                 {/if}
@@ -275,13 +311,30 @@
               <button class="btn step-btn" on:click={goToGit}>
                 {t('finalizeInstance.steps.sync.resolve')}
               </button>
-            {:else if !stepStates.sync && baseRef}
-              <button class="btn step-btn" disabled={!stepEnabled.sync || !!busyStep} on:click={doRebase}>
-                {#if busyStep === 'sync'}
-                  <Spinner size={11} trackColor="var(--bg-3)" color="var(--fg-3)"/>
-                {/if}
-                {t('finalizeInstance.steps.sync.action')}
+            {:else if landed === 'marked' && behindBase > 0}
+              <button class="btn step-btn" on:click={() => (markedMerged = false)}>
+                <Icon name="undo" size={12}/>
+                {t('finalizeInstance.steps.sync.unmark')}
               </button>
+            {:else if !stepStates.sync && baseRef}
+              <div class="fin-actions">
+                <!-- A squash of several commits leaves git nothing to read, so
+                     the user is the one who knows the work already landed. -->
+                <button
+                  class="btn step-btn"
+                  disabled={!stepEnabled.sync || !!busyStep}
+                  title={t('finalizeInstance.steps.sync.markTitle') as string}
+                  on:click={() => (markedMerged = true)}
+                >
+                  {t('finalizeInstance.steps.sync.mark')}
+                </button>
+                <button class="btn step-btn" disabled={!stepEnabled.sync || !!busyStep} on:click={doRebase}>
+                  {#if busyStep === 'sync'}
+                    <Spinner size={11} trackColor="var(--bg-3)" color="var(--fg-3)"/>
+                  {/if}
+                  {t('finalizeInstance.steps.sync.action')}
+                </button>
+              </div>
             {/if}
           </li>
 
@@ -292,10 +345,12 @@
             <div class="fin-text">
               <span class="fin-title">{t('finalizeInstance.steps.push.title')}</span>
               <span class="fin-sub">
-                {#if !hasUpstream}
+                {#if stepStates.push}
+                  {hasUpstream
+                    ? t('finalizeInstance.steps.push.published')
+                    : t('finalizeInstance.steps.push.nothingToPublish')}
+                {:else if !hasUpstream}
                   {t('finalizeInstance.steps.push.noUpstream')}
-                {:else if stepStates.push}
-                  {t('finalizeInstance.steps.push.published')}
                 {:else}
                   {(t('finalizeInstance.steps.push.pending') as (n: number) => string)(ahead)}
                 {/if}
@@ -321,7 +376,7 @@
               <span class="fin-title">{t('finalizeInstance.steps.handoff.title')}</span>
               <span class="fin-sub">
                 {#if mergeRequest}
-                  {(t('finalizeInstance.steps.handoff.existing') as (number: string, base: string) => string)(mergeRequest.number, mergeRequest.targetBranch)}
+                  {(t(handoffKey(mergeRequest.state)) as (number: string, base: string) => string)(mergeRequest.number, mergeRequest.targetBranch)}
                 {:else if $hasForge || mrUrl}
                   {(t('finalizeInstance.steps.handoff.ready') as (base: string) => string)(instance.baseBranch)}
                 {:else}

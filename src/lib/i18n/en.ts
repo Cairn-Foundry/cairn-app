@@ -2944,12 +2944,21 @@ export const en = {
 				noBase: (base: string) => `Base branch "${base}" not found.`,
 				conflicts: (n: number) =>
 					`Operation in progress - ${n} conflicted file${n !== 1 ? "s" : ""}.`,
+				merged: (base: string) =>
+					`Already merged into ${base} - the base moved past this branch.`,
+				contained: (base: string) =>
+					`Nothing on this branch is missing from ${base}.`,
 				action: "Rebase",
 				resolve: "Resolve",
+				mark: "Already merged",
+				markTitle:
+					"Carry on without rebasing. Use this when the branch was squashed or rebased into the base, which leaves git nothing to read.",
+				unmark: "Not merged",
 			},
 			push: {
 				title: "Publish the branch",
 				published: "Branch published.",
+				nothingToPublish: "Nothing left to publish.",
 				noUpstream: "Branch never pushed.",
 				pending: (n: number) =>
 					`${n} commit${n !== 1 ? "s" : ""} not pushed yet.`,
@@ -2964,6 +2973,10 @@ export const en = {
 				action: "Merge request",
 				existing: (number: string, base: string) =>
 					`${number} is open against ${base}.`,
+				existingMerged: (number: string, base: string) =>
+					`${number} is merged into ${base}.`,
+				existingClosed: (number: string, base: string) =>
+					`${number} was closed without merging into ${base}.`,
 				created: (number: string) => `${number} created.`,
 				open: "Open",
 			},

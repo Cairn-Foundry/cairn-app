@@ -2993,12 +2993,21 @@ export const fr = {
 				noBase: (base: string) => `Branche de base "${base}" introuvable.`,
 				conflicts: (n: number) =>
 					`Opération en cours - ${n} fichier${n !== 1 ? "s" : ""} en conflit.`,
+				merged: (base: string) =>
+					`Déjà fusionnée dans ${base} - la base a dépassé cette branche.`,
+				contained: (base: string) =>
+					`Rien sur cette branche ne manque à ${base}.`,
 				action: "Rebaser",
 				resolve: "Résoudre",
+				mark: "Déjà fusionnée",
+				markTitle:
+					"Poursuivre sans rebaser. À utiliser quand la branche a été squashée ou rebasée dans la base, ce qui ne laisse rien à lire à git.",
+				unmark: "Pas fusionnée",
 			},
 			push: {
 				title: "Publier la branche",
 				published: "Branche publiée.",
+				nothingToPublish: "Plus rien à publier.",
 				noUpstream: "Branche jamais poussée.",
 				pending: (n: number) =>
 					`${n} commit${n !== 1 ? "s" : ""} pas encore poussé${n !== 1 ? "s" : ""}.`,
@@ -3013,6 +3022,10 @@ export const fr = {
 				action: "Merge request",
 				existing: (number: string, base: string) =>
 					`${number} est ouverte vers ${base}.`,
+				existingMerged: (number: string, base: string) =>
+					`${number} est fusionnée dans ${base}.`,
+				existingClosed: (number: string, base: string) =>
+					`${number} a été fermée sans être fusionnée dans ${base}.`,
 				created: (number: string) => `${number} créée.`,
 				open: "Ouvrir",
 			},
