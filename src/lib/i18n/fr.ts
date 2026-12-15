@@ -1967,6 +1967,7 @@ export const fr = {
 			notMerged:
 				"Cette branche contient des commits fusionnés nulle part. Activez l'option de forçage pour la supprimer malgré tout.",
 			chipMenuLabel: "Actions sur la branche",
+			mergeIntoCurrent: "Fusionner dans la branche courante",
 			copyName: "Copier le nom",
 			checkout: "Basculer sur cette branche",
 		},
@@ -2108,6 +2109,7 @@ export const fr = {
 			"reset-hard": "Reset ici (hard)",
 			revert: "Revert ce commit",
 			"cherry-pick": "Cherry-pick",
+			merge: "Fusionner dans la branche courante",
 			rebase: "Rebaser la branche courante ici",
 		},
 		rebaseOntoCommit: {

@@ -36,6 +36,8 @@ function mount(props: Record<string, unknown> = {}) {
 		selectStash: vi.fn(),
 		branchAction: vi.fn(),
 		checkout: vi.fn(),
+		merge: vi.fn(),
+		commitAction: vi.fn(),
 		switchInstance: vi.fn(),
 		createInstanceFromRef: vi.fn(),
 		loadMore: vi.fn(),
@@ -692,8 +694,8 @@ describe("the branch chip menu", () => {
 		rightClick(chipsOf(0)[0]);
 		await tick();
 		expect(document.querySelector(".commit-menu")).toBeNull();
-		expect(menuItems()).toHaveLength(3);
-		await userEvent.click(menuItems()[2]);
+		expect(menuItems()).toHaveLength(4);
+		await userEvent.click(menuItems()[3]);
 		expect(branchAction).toHaveBeenCalledWith({
 			action: "delete",
 			branch: "feat/x",
@@ -707,8 +709,8 @@ describe("the branch chip menu", () => {
 		});
 		rightClick(chipsOf(0)[0]);
 		await tick();
-		expect(menuItems()).toHaveLength(2);
-		await userEvent.click(menuItems()[1]);
+		expect(menuItems()).toHaveLength(3);
+		await userEvent.click(menuItems()[2]);
 		expect(branchAction).toHaveBeenCalledWith({
 			action: "delete",
 			branch: "origin/feat/y",
@@ -724,7 +726,7 @@ describe("the branch chip menu", () => {
 		});
 		rightClick(chipsOf(0)[0]);
 		await tick();
-		await userEvent.click(menuItems()[0]);
+		await userEvent.click(menuItems()[1]);
 		expect(writeText).toHaveBeenCalledWith("feat/x");
 	});
 
@@ -737,8 +739,8 @@ describe("the branch chip menu", () => {
 		});
 		rightClick(chipsOf(0)[0]);
 		await tick();
-		expect(menuItems()).toHaveLength(1);
-		await userEvent.click(menuItems()[0]);
+		expect(menuItems()).toHaveLength(2);
+		await userEvent.click(menuItems()[1]);
 		expect(writeText).toHaveBeenCalledWith("v1");
 		expect(branchAction).not.toHaveBeenCalled();
 	});
@@ -752,7 +754,7 @@ describe("the branch chip menu", () => {
 			});
 			rightClick(chipsOf(0)[0]);
 			await tick();
-			expect(menuItems()).toHaveLength(4);
+			expect(menuItems()).toHaveLength(5);
 			await userEvent.click(menuItems()[0]);
 			expect(checkout).toHaveBeenCalledWith("feat/x");
 			expect(document.querySelector(".chip-menu")).toBeNull();
@@ -778,7 +780,7 @@ describe("the branch chip menu", () => {
 			});
 			rightClick(chipsOf(0)[0]);
 			await tick();
-			expect(menuItems()).toHaveLength(2);
+			expect(menuItems()).toHaveLength(3);
 		});
 
 		/** An instance owns its branch: switching it is not offered there. */
@@ -789,7 +791,85 @@ describe("the branch chip menu", () => {
 			});
 			rightClick(chipsOf(0)[0]);
 			await tick();
-			expect(menuItems()).toHaveLength(3);
+			expect(menuItems()).toHaveLength(4);
+		});
+	});
+
+	describe("merging into the current branch", () => {
+		const label = (el: HTMLElement) => el.textContent?.trim();
+		const mergeItem = () =>
+			menuItems().find((b) => label(b) === "Merge into the current branch");
+		const commitMergeItem = () =>
+			Array.from(
+				document.querySelectorAll<HTMLElement>(".commit-menu button"),
+			).find((b) => label(b) === "Merge into the current branch");
+		/** main checked out on m, with feat/x one commit off its parent. */
+		const forked = () => [
+			commit("x", ["a"], { refs: ["feat/x"] }),
+			commit("m", ["a"], { refs: ["HEAD -> main"] }),
+			commit("a", [], { refs: ["origin/old"] }),
+		];
+
+		it("merges a branch from its chip", async () => {
+			const { merge } = mount({ commits: forked(), localBranches: ["feat/x"] });
+			rightClick(chipsOf(0)[0]);
+			await tick();
+			await userEvent.click(mergeItem() as HTMLElement);
+			expect(merge).toHaveBeenCalledWith("feat/x");
+			expect(document.querySelector(".chip-menu")).toBeNull();
+		});
+
+		it("merges a remote branch under its remote name", async () => {
+			const { merge } = mount({
+				commits: [
+					commit("y", ["m"], { refs: ["origin/feat/y"] }),
+					commit("m", [], { refs: ["HEAD -> main"] }),
+				],
+			});
+			rightClick(chipsOf(0)[0]);
+			await tick();
+			await userEvent.click(mergeItem() as HTMLElement);
+			expect(merge).toHaveBeenCalledWith("origin/feat/y");
+		});
+
+		/** A commit already in the current branch has nothing to bring. */
+		it("is not offered for what the current branch already holds", async () => {
+			mount({ commits: forked(), localBranches: ["feat/x"] });
+			rightClick(chipsOf(2)[0]);
+			await tick();
+			expect(mergeItem()).toBeUndefined();
+			rightClick(chipsOf(1)[0]);
+			await tick();
+			expect(mergeItem()).toBeUndefined();
+		});
+
+		it("is not offered on a detached HEAD", async () => {
+			mount({
+				commits: [commit("x", [], { refs: ["feat/x"] })],
+				localBranches: ["feat/x"],
+				currentBranch: "HEAD",
+			});
+			rightClick(chipsOf(0)[0]);
+			await tick();
+			expect(mergeItem()).toBeUndefined();
+		});
+
+		it("merges a commit from the commit menu", async () => {
+			const { commitAction } = mount({ commits: forked() });
+			rightClick(rows()[0]);
+			await tick();
+			await userEvent.click(commitMergeItem() as HTMLElement);
+			expect(commitAction).toHaveBeenCalledWith(
+				expect.objectContaining({ action: "merge" }),
+			);
+		});
+
+		it("leaves it out of the commit menu of a commit already merged", async () => {
+			mount({ commits: forked() });
+			rightClick(rows()[2]);
+			await tick();
+			expect(document.querySelector(".commit-menu")).not.toBeNull();
+			expect(commitMergeItem()).toBeUndefined();
 		});
 	});
 

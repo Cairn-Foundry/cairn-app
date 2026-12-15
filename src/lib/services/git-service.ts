@@ -951,6 +951,7 @@ export type CommitAction =
 	| "reset-hard"
 	| "revert"
 	| "cherry-pick"
+	| "merge"
 	| "rebase";
 
 /** Reset modes, from the one that keeps the most work to the one that keeps none. */

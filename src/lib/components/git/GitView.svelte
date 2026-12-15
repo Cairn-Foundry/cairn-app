@@ -65,6 +65,7 @@
     cherryPickCommits,
     resetToCommit,
     rebaseOnto,
+    mergeBranch,
     createBranch,
     createTag,
     clearGitError,
@@ -587,6 +588,30 @@
       case 'rebase':
         pendingRebase = commit;
         return;
+      case 'merge':
+        await runMerge(commit.hash);
+        return;
+    }
+  }
+
+  let isMerging = false;
+
+  /**
+   * Merges a branch or a commit picked in the graph into the current branch,
+   * straight away: the graph shows the merge as soon as it is made, and a
+   * conflict hands over to the merge/rebase resolver like a cherry-pick.
+   */
+  async function runMerge(ref: string) {
+    if (isMerging) return;
+    isMerging = true;
+    try {
+      const result = await mergeBranch(ref);
+      if (result?.hasConflicts) gitLeftTab.set('mergerebase');
+      dispatch('filesChanged');
+    } catch {
+      // The failure reaches the error banner through the store.
+    } finally {
+      isMerging = false;
     }
   }
 
@@ -1611,6 +1636,7 @@
   <CommitMenu
     x={logMenu.x}
     y={logMenu.y}
+    hidden={['merge']}
     forgeLabel={openOnForgeLabel ?? ''}
     on:pick={(e) => {
       const commit = logMenu?.commit;
@@ -1978,6 +2004,7 @@
         on:selectStash={(e) => openStashFromGraph(e.detail)}
         on:branchAction={(e) => openBranchAction(e.detail)}
         on:checkout={(e) => checkoutFlow.checkout(e.detail)}
+        on:merge={(e) => runMerge(e.detail)}
         on:refresh={() => refreshGraph()}
         on:commitAction={handleCommitAction}
       />

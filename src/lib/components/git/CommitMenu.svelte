@@ -32,6 +32,7 @@
     {
       id: 'apply',
       items: [
+        { action: 'merge', icon: 'git' },
         { action: 'cherry-pick', icon: 'git' },
         { action: 'revert', icon: 'undo' },
         { action: 'rebase', icon: 'upload' },
@@ -76,6 +77,8 @@
 
   export let x: number;
   export let y: number;
+  /** Actions this commit has no use for, left out of the menu. */
+  export let hidden: CommitAction[] = [];
   /** Named when the project has a forge, adding the entry that opens it there. */
   export let forgeLabel = '';
 
@@ -94,7 +97,7 @@
 >
   {#each COMMIT_MENU_GROUPS as group (group.id)}
     <div class="commit-menu-group" role="group">
-      {#each group.items as { action, icon, danger, disabled } (action)}
+      {#each group.items.filter((item) => !hidden.includes(item.action)) as { action, icon, danger, disabled } (action)}
         <button
           role="menuitem"
           class:danger={danger}

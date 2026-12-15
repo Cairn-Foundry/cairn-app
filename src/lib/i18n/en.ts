@@ -1938,6 +1938,7 @@ export const en = {
 			notMerged:
 				"This branch has commits that are not merged anywhere. Turn on the force option to delete it anyway.",
 			chipMenuLabel: "Branch actions",
+			mergeIntoCurrent: "Merge into the current branch",
 			copyName: "Copy name",
 			checkout: "Check out",
 		},
@@ -2072,6 +2073,7 @@ export const en = {
 			"reset-hard": "Reset here (hard)",
 			revert: "Revert this commit",
 			"cherry-pick": "Cherry-pick",
+			merge: "Merge into the current branch",
 			rebase: "Rebase current branch here",
 		},
 		rebaseOntoCommit: {

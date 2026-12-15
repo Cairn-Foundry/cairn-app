@@ -44,7 +44,7 @@
   /** Reads a commit's message body for the hover card; without it the card shows the subject only. */
   export let fetchBody: ((hash: string) => Promise<string>) | null = null;
 
-  const dispatch = createEventDispatcher<{ switchInstance: Instance; createInstanceFromRef: string; selectCommit: GitGraphCommit; selectStash: number; branchAction: BranchRequest; checkout: string; loadMore: void; searchToggle: boolean; refresh: void; commitAction: { action: CommitAction; commit: GitGraphCommit } }>();
+  const dispatch = createEventDispatcher<{ switchInstance: Instance; createInstanceFromRef: string; selectCommit: GitGraphCommit; selectStash: number; branchAction: BranchRequest; checkout: string; merge: string; loadMore: void; searchToggle: boolean; refresh: void; commitAction: { action: CommitAction; commit: GitGraphCommit } }>();
 
   let menuCommit: GitGraphCommit | null = null;
   let menuX = 0;
@@ -61,7 +61,15 @@
   /* Clicking a chip switches instance, so the destructive branch actions sit
      behind a right-click instead, the same gesture as the commit menu. A tag
      only offers to copy its name. */
-  let chipMenu: { x: number; y: number; branch: string; canRename: boolean; isTag: boolean; checkoutTarget: string | null } | null = null;
+  let chipMenu: { x: number; y: number; branch: string; canRename: boolean; isTag: boolean; checkoutTarget: string | null; mergeable: boolean } | null = null;
+
+  /** HEAD on a branch: merging into a detached HEAD would leave the merge on no branch. */
+  $: onBranch = !!currentBranch && currentBranch !== 'HEAD';
+
+  /** What a merge would bring: nothing when the commit is already part of the current branch. */
+  function canMergeCommit(hash: string): boolean {
+    return onBranch && !currentBranchAncestors.has(hash);
+  }
 
   /** The branch a chip checks out as: `origin/feat/x` becomes `feat/x`, which git creates tracking it. */
   function checkoutTargetOf(chip: RefChip): string | null {
@@ -70,19 +78,26 @@
     return target && target !== currentBranch ? target : null;
   }
 
-  function openChipMenu(e: MouseEvent, chip: RefChip) {
+  function openChipMenu(e: MouseEvent, chip: RefChip, hash: string) {
     e.preventDefault();
     e.stopPropagation();
     hideHoverCard();
     menuCommit = null;
     chipMenu = {
       x: Math.min(e.clientX, window.innerWidth - 200),
-      y: Math.min(e.clientY, window.innerHeight - 140),
+      y: Math.min(e.clientY, window.innerHeight - 170),
       branch: chip.label,
       canRename: chip.kind !== 'remote',
       isTag: chip.kind === 'tag',
       checkoutTarget: checkoutTargetOf(chip),
+      mergeable: chip.label !== currentBranch && canMergeCommit(hash),
     };
+  }
+
+  function mergeChip() {
+    const ref = chipMenu?.branch;
+    chipMenu = null;
+    if (ref) dispatch('merge', ref);
   }
 
   function checkoutChip() {
@@ -691,7 +706,7 @@
                   : ''}
                 on:click={activate}
                 on:keydown={activate ? (e) => e.key === 'Enter' && activate() : undefined}
-                on:contextmenu={isBranchChip(chip) || isTag ? (e) => openChipMenu(e, chip) : undefined}
+                on:contextmenu={isBranchChip(chip) || isTag ? (e) => openChipMenu(e, chip, row.commit.hash) : undefined}
               >
                 {chip.label}
                 {#if chip.remotes}
@@ -737,6 +752,7 @@
   <CommitMenu
     x={menuX}
     y={menuY}
+    hidden={canMergeCommit(menuCommit.hash) ? [] : ['merge']}
     on:pick={(e) => runCommitAction(e.detail)}
     on:close={() => (menuCommit = null)}
   />
@@ -762,6 +778,12 @@
       <button role="menuitem" on:click={checkoutChip}>
         <Icon name="branch" size={12}/>
         {t('git.branchList.checkout')}
+      </button>
+    {/if}
+    {#if chipMenu.mergeable}
+      <button role="menuitem" on:click={mergeChip}>
+        <Icon name="git" size={12}/>
+        {t('git.branchList.mergeIntoCurrent')}
       </button>
     {/if}
     <button role="menuitem" on:click={copyChipName}>
