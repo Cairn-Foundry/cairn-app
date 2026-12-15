@@ -118,6 +118,13 @@ const isDone = (i: number) =>
 const isMuted = (i: number) => stepAt(i).classList.contains("muted");
 const buttonIn = (el: HTMLElement) =>
 	el.querySelector(".step-btn") as HTMLButtonElement;
+/** A step can carry several buttons, so the wanted one is read by its label. */
+const buttonLabelled = (el: HTMLElement, label: string) =>
+	Array.from(el.querySelectorAll<HTMLButtonElement>(".step-btn")).find((b) =>
+		b.textContent?.includes(label),
+	) as HTMLButtonElement;
+const subLine = (i: number) =>
+	stepAt(i).querySelector(".fin-sub")?.textContent?.trim() ?? "";
 const banners = () =>
 	Array.from(document.querySelectorAll<HTMLElement>(".git-error-banner")).map(
 		(b) => b.textContent ?? "",
@@ -245,7 +252,7 @@ describe("FinalizeInstance", () => {
 		it("holds the sync step open while the branch is behind its base", async () => {
 			getBranchDivergence.mockResolvedValue({
 				baseRef: "origin/main",
-				ahead: 0,
+				ahead: 2,
 				behind: 3,
 			});
 			mount();
@@ -292,6 +299,217 @@ describe("FinalizeInstance", () => {
 		});
 	});
 
+	/**
+	 * Being behind the base only blocks work that is still waiting to land. Once
+	 * it has, the base moved past the branch and a rebase brings nothing back.
+	 */
+	describe("a branch whose work already landed", () => {
+		const behindBy = (ahead: number) =>
+			getBranchDivergence.mockResolvedValue({
+				baseRef: "origin/main",
+				ahead,
+				behind: 3,
+			});
+
+		function withMergedRequest() {
+			hasForge.set(true);
+			mergeRequests.set({
+				"p1:i1": {
+					mergeRequest: {
+						id: "mr1",
+						url: "https://forge/mr/1",
+						number: "#1",
+						targetBranch: "main",
+						state: "merged",
+					},
+					discussions: [],
+					selectedDiscussionId: "",
+					isLoaded: true,
+					isRefreshing: false,
+					areDiscussionsLoaded: true,
+					error: null,
+				},
+			});
+		}
+
+		/** A merge commit leaves the branch holding no commit of its own. */
+		it("lets a branch the base already contains through", async () => {
+			behindBy(0);
+			mount();
+			await settle();
+			expect(isDone(SYNC)).toBe(true);
+			expect(subLine(SYNC)).toContain("Nothing on this branch is missing");
+			expect(isMuted(CLOSE)).toBe(false);
+		});
+
+		/** A squash or a rebase rewrites the commits, so only the forge knows. */
+		it("lets a branch its merge request reports as merged through", async () => {
+			behindBy(4);
+			withMergedRequest();
+			mount();
+			await settle();
+			expect(isDone(SYNC)).toBe(true);
+			expect(subLine(SYNC)).toContain("Already merged into origin/main");
+			expect(isMuted(CLOSE)).toBe(false);
+		});
+
+		it("still holds back a branch whose merge request is open", async () => {
+			behindBy(4);
+			hasForge.set(true);
+			mergeRequests.set({
+				"p1:i1": {
+					mergeRequest: {
+						id: "mr1",
+						url: "https://forge/mr/1",
+						number: "#1",
+						targetBranch: "main",
+						state: "open",
+					},
+					discussions: [],
+					selectedDiscussionId: "",
+					isLoaded: true,
+					isRefreshing: false,
+					areDiscussionsLoaded: true,
+					error: null,
+				},
+			});
+			mount();
+			await settle();
+			expect(isDone(SYNC)).toBe(false);
+			expect(isMuted(CLOSE)).toBe(true);
+		});
+
+		/** Merging often deletes the branch on the remote, dropping the upstream. */
+		it("does not wait for an upstream the merge took away", async () => {
+			behindBy(4);
+			withMergedRequest();
+			setGit({ remoteStatus: { hasUpstream: false, ahead: 0, behind: 0 } });
+			mount();
+			await settle();
+			expect(isDone(PUSH)).toBe(true);
+			expect(subLine(PUSH)).toContain("Nothing left to publish");
+		});
+
+		/** An empty branch holds nothing of its own either, and nothing landed. */
+		it("still waits for an upstream when nothing says the work landed", async () => {
+			behindBy(0);
+			setGit({ remoteStatus: { hasUpstream: false, ahead: 0, behind: 0 } });
+			mount();
+			await settle();
+			expect(isDone(SYNC)).toBe(true);
+			expect(isDone(PUSH)).toBe(false);
+		});
+
+		it("offers no rebase once the work has landed", async () => {
+			behindBy(0);
+			mount();
+			await settle();
+			expect(buttonLabelled(stepAt(SYNC), "Rebase")).toBeUndefined();
+		});
+	});
+
+	/** The step reports where the merge request stands, not that it is open. */
+	describe("the merge request the branch already has", () => {
+		function withRequest(state: string) {
+			hasForge.set(true);
+			mergeRequests.set({
+				"p1:i1": {
+					mergeRequest: {
+						id: "mr1",
+						url: "https://forge/mr/943",
+						number: "!943",
+						targetBranch: "main",
+						state,
+					},
+					discussions: [],
+					selectedDiscussionId: "",
+					isLoaded: true,
+					isRefreshing: false,
+					areDiscussionsLoaded: true,
+					error: null,
+				},
+			});
+		}
+
+		it("says an open one is open", async () => {
+			withRequest("open");
+			mount();
+			await settle();
+			expect(subLine(HANDOFF)).toBe("!943 is open against main.");
+		});
+
+		it("says a merged one is merged", async () => {
+			withRequest("merged");
+			mount();
+			await settle();
+			expect(subLine(HANDOFF)).toBe("!943 is merged into main.");
+		});
+
+		it("says a closed one was closed without merging", async () => {
+			withRequest("closed");
+			mount();
+			await settle();
+			expect(subLine(HANDOFF)).toBe(
+				"!943 was closed without merging into main.",
+			);
+		});
+	});
+
+	/**
+	 * A squash of several commits leaves git nothing to read and may have no
+	 * forge behind it, so the user is the one who can say the work landed.
+	 */
+	describe("saying by hand that the work landed", () => {
+		async function markMerged() {
+			getBranchDivergence.mockResolvedValue({
+				baseRef: "origin/main",
+				ahead: 4,
+				behind: 3,
+			});
+			mount();
+			await settle();
+			await userEvent.click(buttonLabelled(stepAt(SYNC), "Already merged"));
+			await settle();
+		}
+
+		it("unblocks the rest of the checklist without rebasing", async () => {
+			await markMerged();
+			expect(rebaseOnto).not.toHaveBeenCalled();
+			expect(isDone(SYNC)).toBe(true);
+			expect(subLine(SYNC)).toContain("Already merged into origin/main");
+			expect(isMuted(CLOSE)).toBe(false);
+		});
+
+		it("takes it back, putting the rebase on the table again", async () => {
+			await markMerged();
+			await userEvent.click(buttonLabelled(stepAt(SYNC), "Not merged"));
+			await settle();
+			expect(isDone(SYNC)).toBe(false);
+			expect(buttonLabelled(stepAt(SYNC), "Rebase")).toBeDefined();
+		});
+
+		/** The branch is left alone: only the checklist's reading of it changes. */
+		it("touches nothing in git", async () => {
+			await markMerged();
+			expect(rebaseOnto).not.toHaveBeenCalled();
+			expect(pushBranch).not.toHaveBeenCalled();
+		});
+
+		it("is not offered while the sync step is still out of reach", async () => {
+			fileCounts.set({ total: 2, staged: 0, unstaged: 2 });
+			getBranchDivergence.mockResolvedValue({
+				baseRef: "origin/main",
+				ahead: 4,
+				behind: 3,
+			});
+			mount();
+			await settle();
+			expect(buttonLabelled(stepAt(SYNC), "Already merged").disabled).toBe(
+				true,
+			);
+		});
+	});
+
 	describe("the steps that act", () => {
 		it("sends the user to git to commit", async () => {
 			fileCounts.set({ total: 1, staged: 0, unstaged: 1 });
@@ -305,12 +523,12 @@ describe("FinalizeInstance", () => {
 		it("rebases onto the base ref it measured", async () => {
 			getBranchDivergence.mockResolvedValue({
 				baseRef: "origin/main",
-				ahead: 0,
+				ahead: 2,
 				behind: 3,
 			});
 			mount();
 			await settle();
-			await userEvent.click(buttonIn(stepAt(SYNC)));
+			await userEvent.click(buttonLabelled(stepAt(SYNC), "Rebase"));
 			await settle();
 			expect(rebaseOnto).toHaveBeenCalledWith("origin/main");
 		});
@@ -318,13 +536,13 @@ describe("FinalizeInstance", () => {
 		it("re-reads the state after a rebase", async () => {
 			getBranchDivergence.mockResolvedValue({
 				baseRef: "origin/main",
-				ahead: 0,
+				ahead: 2,
 				behind: 3,
 			});
 			mount();
 			await settle();
 			refreshStatus.mockClear();
-			await userEvent.click(buttonIn(stepAt(SYNC)));
+			await userEvent.click(buttonLabelled(stepAt(SYNC), "Rebase"));
 			await settle();
 			expect(refreshStatus).toHaveBeenCalledWith(true);
 		});

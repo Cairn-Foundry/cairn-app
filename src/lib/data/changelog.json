@@ -1,5 +1,29 @@
 [
 	{
+		"version": "1.2.1",
+		"date": "",
+		"summary": {
+			"en": "Finalizing an instance whose work is already merged no longer asks for a rebase.",
+			"fr": "Finaliser une instance dont le travail est déjà fusionné ne réclame plus de rebase."
+		},
+		"changes": [
+			{
+				"kind": "fixed",
+				"text": {
+					"en": "Finalizing an instance no longer stops on a branch that is behind its base once the work has landed there. Cairn reads it from the merge request, or from the branch holding no commit the base lacks, and says so instead of offering a rebase that would bring nothing back; the publish step stops waiting for an upstream the merge deleted. A squash of several commits leaves git nothing to read, so an \"Already merged\" button carries on without rebasing.",
+					"fr": "Finaliser une instance ne bloque plus sur une branche en retard sur sa base dès lors que le travail y a atterri. Cairn le lit dans la merge request, ou dans le fait que la branche ne porte aucun commit absent de la base, et le dit au lieu de proposer un rebase qui ne ramènerait rien ; l'étape de publication n'attend plus une branche distante que la fusion a supprimée. Un squash de plusieurs commits ne laisse rien à lire à git : un bouton « Déjà fusionnée » permet alors de poursuivre sans rebaser."
+				}
+			},
+			{
+				"kind": "fixed",
+				"text": {
+					"en": "The hand-over step of the finalize checklist reported every merge request it found as open. It now says where the request actually stands: open, merged, or closed without merging.",
+					"fr": "L'étape de passage de relais de la liste de finalisation annonçait toute merge request trouvée comme ouverte. Elle dit maintenant où la demande en est vraiment : ouverte, fusionnée, ou fermée sans fusion."
+				}
+			}
+		]
+	},
+	{
 		"version": "1.2.0",
 		"date": "2026-11-23",
 		"summary": {
