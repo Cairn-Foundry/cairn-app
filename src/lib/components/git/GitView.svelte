@@ -22,6 +22,7 @@
   import StashView from '#lib/components/git/StashView.svelte';
   import TagView from '#lib/components/git/TagView.svelte';
   import BranchView, { type BranchRequest } from '#lib/components/git/BranchView.svelte';
+  import BranchCheckout from '#lib/components/git/BranchCheckout.svelte';
   import GitBranchBar from '#lib/components/git/GitBranchBar.svelte';
   import MergeRebaseView from '#lib/components/git/MergeRebaseView.svelte';
   import GitignoreView from '#lib/components/git/GitignoreView.svelte';
@@ -64,6 +65,7 @@
     cherryPickCommits,
     resetToCommit,
     rebaseOnto,
+    mergeBranch,
     createBranch,
     createTag,
     clearGitError,
@@ -71,7 +73,7 @@
     commitDraft,
   } from '#lib/stores/git';
   import type { CommitAction, GitGraphCommit, GitStash, ResetMode } from '#lib/services/git-service';
-  import { activeInstance, instances } from '#lib/stores/instance';
+  import { activeInstance, instances, isBaseInstance } from '#lib/stores/instance';
   import { openUrl } from '#lib/services/opener-service';
   import { capabilities } from '#lib/stores/integrations';
   import { getRemoteUrl, reportGitError } from '#lib/stores/git';
@@ -110,6 +112,7 @@
 
   $: state = $git;
   $: instance = $activeInstance;
+  let checkoutFlow: BranchCheckout;
   $: projectInstances = instance ? $instances.filter(i => i.projectId === instance.projectId) : [];
 
   type FileCard = {
@@ -585,6 +588,30 @@
       case 'rebase':
         pendingRebase = commit;
         return;
+      case 'merge':
+        await runMerge(commit.hash);
+        return;
+    }
+  }
+
+  let isMerging = false;
+
+  /**
+   * Merges a branch or a commit picked in the graph into the current branch,
+   * straight away: the graph shows the merge as soon as it is made, and a
+   * conflict hands over to the merge/rebase resolver like a cherry-pick.
+   */
+  async function runMerge(ref: string) {
+    if (isMerging) return;
+    isMerging = true;
+    try {
+      const result = await mergeBranch(ref);
+      if (result?.hasConflicts) gitLeftTab.set('mergerebase');
+      dispatch('filesChanged');
+    } catch {
+      // The failure reaches the error banner through the store.
+    } finally {
+      isMerging = false;
     }
   }
 
@@ -1603,10 +1630,13 @@
   }
 </script>
 
+<BranchCheckout bind:this={checkoutFlow}/>
+
 {#if logMenu}
   <CommitMenu
     x={logMenu.x}
     y={logMenu.y}
+    hidden={['merge']}
     forgeLabel={openOnForgeLabel ?? ''}
     on:pick={(e) => {
       const commit = logMenu?.commit;
@@ -1960,6 +1990,7 @@
         stashes={state.graphStashes}
         localBranches={state.branches}
         currentBranch={state.currentBranch}
+        canCheckout={!!instance && isBaseInstance(instance.id)}
         instances={projectInstances}
         selectedHash={selectedCommit?.hash ?? ''}
         hasMore={state.graphHasMore}
@@ -1972,6 +2003,8 @@
         on:selectCommit={(e) => selectCommit(e.detail)}
         on:selectStash={(e) => openStashFromGraph(e.detail)}
         on:branchAction={(e) => openBranchAction(e.detail)}
+        on:checkout={(e) => checkoutFlow.checkout(e.detail)}
+        on:merge={(e) => runMerge(e.detail)}
         on:refresh={() => refreshGraph()}
         on:commitAction={handleCommitAction}
       />

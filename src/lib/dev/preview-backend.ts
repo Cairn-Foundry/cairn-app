@@ -830,7 +830,92 @@ const LANGUAGE_SERVERS = [
 	}),
 ];
 
+/** A history with a release, a merged feature and two branches still open, newest first. */
+const GRAPH: Array<[string, string[], string[], string, string]> = [
+	[
+		"c9",
+		["c6"],
+		["origin/feat/search-files"],
+		"feat(files): search file names",
+		"Ada Lovelace",
+	],
+	[
+		"c8",
+		["c5"],
+		["HEAD -> main", "origin/main"],
+		"fix(git): keep the graph in order",
+		"Grace Hopper",
+	],
+	[
+		"c7",
+		["c4"],
+		["feat/terminal-tabs"],
+		"feat(terminal): drag tabs between panes",
+		"Linus Pauling",
+	],
+	["c6", ["c5"], [], "feat(files): index file names", "Ada Lovelace"],
+	[
+		"c5",
+		["c3", "c4"],
+		["tag: v1.2.0"],
+		"Merge branch 'feat/review-guide'",
+		"Grace Hopper",
+	],
+	[
+		"c4",
+		["c2"],
+		[],
+		"feat(review): write a guide for the diff",
+		"Linus Pauling",
+	],
+	["c3", ["c2"], [], "chore(deps): update the lockfile", "Grace Hopper"],
+	[
+		"c2",
+		["c1"],
+		["tag: v1.1.0"],
+		"feat(git): show the commit graph",
+		"Ada Lovelace",
+	],
+	["c1", [], [], "chore: initial commit", "Grace Hopper"],
+];
+
+function graphCommits(limit: number, offset: number) {
+	return GRAPH.slice(offset, offset + limit).map(
+		([id, parents, refs, message, author], i) => {
+			const date = new Date(
+				Date.UTC(2026, 10, 30 - offset - i, 10),
+			).toISOString();
+			return {
+				hash: `${id}`.padEnd(40, "0"),
+				shortHash: `${id}`.padEnd(7, "0"),
+				message,
+				author,
+				authorEmail: `${author.split(" ")[0].toLowerCase()}@example.com`,
+				date,
+				committer: author,
+				committerDate: date,
+				parents: parents.map((p) => p.padEnd(40, "0")),
+				refs,
+			};
+		},
+	);
+}
+
 const overrides: Record<string, (args: Record<string, unknown>) => unknown> = {
+	git_graph: (a) => graphCommits(a.limit as number, a.offset as number),
+	git_graph_stashes: () => [],
+	git_tag_list: () => [],
+	git_remote_list: () => [
+		{
+			name: "origin",
+			fetchUrl: "git@example.com:acme/cairn.git",
+			pushUrl: "git@example.com:acme/cairn.git",
+		},
+	],
+	list_branches_detailed: () => ({
+		local: ["main", "feat/terminal-tabs"],
+		remote: ["origin/main", "origin/feat/search-files"],
+	}),
 	list_language_servers: () => LANGUAGE_SERVERS,
 	get_listing: () =>
 		isEmpty

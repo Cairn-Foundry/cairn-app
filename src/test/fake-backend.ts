@@ -335,7 +335,7 @@ export function createFakeBackend(seed: Partial<FakeWorld> = {}): FakeBackend {
 			world.instances = world.instances.filter((i) => i.id !== a.instanceId);
 		},
 		list_branches: () => ["main"],
-		list_branches_detailed: () => [],
+		list_branches_detailed: () => ({ local: ["main"], remote: [] }),
 
 		get_file_state: () => null,
 		save_file_state: () => undefined,
