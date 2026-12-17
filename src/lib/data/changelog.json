@@ -1,5 +1,22 @@
 [
 	{
+		"version": "1.2.1",
+		"date": "",
+		"summary": {
+			"en": "Deleting a branch from the graph keeps you on the graph.",
+			"fr": "Supprimer une branche depuis le graph vous laisse sur le graph."
+		},
+		"changes": [
+			{
+				"kind": "fixed",
+				"text": {
+					"en": "Deleting a branch from its label in the Git graph asks for confirmation over the graph, instead of switching to the Branches tab.",
+					"fr": "Supprimer une branche depuis son étiquette dans le graph Git demande confirmation par-dessus le graph, au lieu de basculer sur l'onglet Branches."
+				}
+			}
+		]
+	},
+	{
 		"version": "1.2.0",
 		"date": "2026-11-23",
 		"summary": {

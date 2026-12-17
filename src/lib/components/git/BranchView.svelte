@@ -19,18 +19,16 @@
   import Spinner from '#lib/components/Spinner.svelte';
   import CopyButton from '#lib/components/CopyButton.svelte';
   import CreateBranchModal from '#lib/components/git/CreateBranchModal.svelte';
+  import DeleteBranchModal from '#lib/components/git/DeleteBranchModal.svelte';
   import { t } from '#lib/i18n';
   import {
     git,
     loadBranches,
-    deleteBranch,
-    deleteRemoteBranch,
     renameBranch,
     refreshRemotes,
     editRemote,
   } from '#lib/stores/git';
   import { activeInstance, instances } from '#lib/stores/instance';
-  import { toGitError } from '#lib/services/git-service';
   import type { GitRemote } from '#lib/services/git-service';
   import type { Instance } from '#lib/types/instance';
   import { errorMessage } from '#lib/utils/error-message';
@@ -64,16 +62,6 @@
     if (req.action === 'rename') void openRename(req.branch);
     else openDelete(req.branch);
     dispatch('requestHandled');
-  }
-
-  /** Splits `origin/feature/x` on the remote it belongs to; remote names may hold a slash too. */
-  function splitRemoteBranch(ref: string): { remote: string; branch: string } {
-    const known = remotes
-      .map(r => r.name)
-      .filter(name => ref.startsWith(`${name}/`))
-      .sort((a, b) => b.length - a.length)[0];
-    const remote = known ?? ref.slice(0, Math.max(ref.indexOf('/'), 0));
-    return { remote, branch: ref.slice(remote.length + 1) };
   }
 
   /** Why a local branch cannot be renamed or deleted from here, if it cannot. */
@@ -117,67 +105,10 @@
 
   let createFrom: string | null = null;
 
-  // --- Delete ---
   let deleteName: string | null = null;
-  let hasLocal = false;
-  let deleteLocal = false;
-  let deleteForce = false;
-  let remotesHolding: string[] = [];
-  let deleteOnRemotes: string[] = [];
-  let deleteError = '';
-  let isNotMerged = false;
-  let isDeleting = false;
 
-  /** `name` is a local branch name, or a remote ref like `origin/x` for a remote-only branch. */
   function openDelete(name: string) {
-    const isRemoteRef = !$git.branches.includes(name) && $git.remoteBranches.includes(name);
-    const branch = isRemoteRef ? splitRemoteBranch(name).branch : name;
-    deleteName = branch;
-    hasLocal = $git.branches.includes(branch);
-    deleteLocal = hasLocal;
-    deleteForce = false;
-    remotesHolding = $git.remoteBranches
-      .map(splitRemoteBranch)
-      .filter(r => r.branch === branch)
-      .map(r => r.remote);
-    deleteOnRemotes = isRemoteRef ? [splitRemoteBranch(name).remote] : [];
-    deleteError = hasLocal ? (lockReason(branch) ?? '') : '';
-    isNotMerged = false;
-  }
-
-  function toggleRemote(remote: string, on: boolean) {
-    deleteOnRemotes = on
-      ? [...deleteOnRemotes, remote]
-      : deleteOnRemotes.filter(r => r !== remote);
-  }
-
-  $: deleteBlocked = !!deleteName && deleteLocal && !!lockReason(deleteName);
-  $: canDelete = !!deleteName && !deleteBlocked && (deleteLocal || deleteOnRemotes.length > 0);
-
-  async function confirmDelete() {
-    if (!deleteName || !canDelete || isDeleting) return;
-    const branch = deleteName;
-    isDeleting = true;
-    deleteError = '';
-    isNotMerged = false;
-    try {
-      if (deleteLocal) {
-        await deleteBranch(branch, { force: deleteForce });
-        deleteLocal = false;
-        hasLocal = false;
-      }
-      for (const remote of [...deleteOnRemotes]) {
-        await deleteRemoteBranch(branch, remote);
-        deleteOnRemotes = deleteOnRemotes.filter(r => r !== remote);
-        remotesHolding = remotesHolding.filter(r => r !== remote);
-      }
-      deleteName = null;
-    } catch (e) {
-      isNotMerged = toGitError(e).code === 'branch_not_merged';
-      deleteError = isNotMerged ? t('git.branchList.notMerged') as string : errorMessage(e);
-    } finally {
-      isDeleting = false;
-    }
+    deleteName = name;
   }
 
   // --- Remotes ---
@@ -232,14 +163,13 @@
   }
 
   function closeAll() {
-    if (isRenaming || isDeleting || isSavingRemote || isRemovingRemote) return;
+    if (isRenaming || isSavingRemote || isRemovingRemote) return;
     renameFrom = null;
-    deleteName = null;
     remoteForm = null;
     removeTarget = null;
   }
 
-  $: anyModal = !!renameFrom || !!deleteName || !!remoteForm || !!removeTarget;
+  $: anyModal = !!renameFrom || !!remoteForm || !!removeTarget;
 </script>
 
 <svelte:window on:keydown={anyModal ? (e) => e.key === 'Escape' && closeAll() : undefined}/>
@@ -419,71 +349,7 @@
 {/if}
 
 {#if deleteName}
-  <!-- svelte-ignore a11y-no-noninteractive-element-interactions -->
-  <div class="modal-backdrop" role="dialog" aria-modal="true" tabindex="-1" on:click={closeAll} on:keydown={() => {}}>
-    <div class="modal br-modal" on:click|stopPropagation role="presentation">
-      <div class="modal-head">
-        <div>
-          <div class="step-count">GIT</div>
-          <h3>{t('git.branchList.delete')}</h3>
-        </div>
-        <button class="icon-btn close" on:click={closeAll} aria-label={t('common.close') as string}>
-          <Icon name="x" size={16}/>
-        </button>
-      </div>
-      <div class="modal-body">
-        <p class="br-confirm"><strong class="selectable">{deleteName}</strong></p>
-        {#if hasLocal}
-          <label class="br-option">
-            <span class="br-option-text">
-              <span class="br-option-label">{t('git.branchList.deleteLocal')}</span>
-              <span class="br-option-desc">{t('git.branchList.deleteLocalDesc')}</span>
-            </span>
-            <span class="toggle">
-              <input type="checkbox" bind:checked={deleteLocal}/>
-              <span class="toggle-track"><span class="toggle-thumb"></span></span>
-            </span>
-          </label>
-          {#if deleteLocal}
-            <label class="br-option br-option-nested">
-              <span class="br-option-text">
-                <span class="br-option-label">{t('git.branchList.force')}</span>
-                <span class="br-option-desc">{t('git.branchList.forceDesc')}</span>
-              </span>
-              <span class="toggle">
-                <input type="checkbox" bind:checked={deleteForce}/>
-                <span class="toggle-track"><span class="toggle-thumb"></span></span>
-              </span>
-            </label>
-          {/if}
-        {/if}
-        {#each remotesHolding as remote (remote)}
-          <label class="br-option">
-            <span class="br-option-text">
-              <span class="br-option-label">{(t('git.branchList.deleteOn') as (remote: string) => string)(remote)}</span>
-              <span class="br-option-desc">{t('git.branchList.deleteOnDesc')}</span>
-            </span>
-            <span class="toggle">
-              <input
-                type="checkbox"
-                checked={deleteOnRemotes.includes(remote)}
-                on:change={(e) => toggleRemote(remote, e.currentTarget.checked)}
-              />
-              <span class="toggle-track"><span class="toggle-thumb"></span></span>
-            </span>
-          </label>
-        {/each}
-        {#if deleteError}<div class="br-error" class:is-hint={isNotMerged}>{deleteError}</div>{/if}
-      </div>
-      <div class="modal-foot">
-        <div class="spacer"></div>
-        <button class="btn ghost" disabled={isDeleting} on:click={closeAll}>{t('common.cancel')}</button>
-        <button class="btn danger" disabled={isDeleting || !canDelete} on:click={confirmDelete}>
-          {#if isDeleting}<Spinner size={11}/>{:else}{t('common.delete')}{/if}
-        </button>
-      </div>
-    </div>
-  </div>
+  <DeleteBranchModal name={deleteName} on:close={() => (deleteName = null)}/>
 {/if}
 
 {#if remoteForm}
@@ -774,57 +640,6 @@
   .br-modal-input:focus { border-color: var(--accent); }
   .br-modal-input::placeholder { color: var(--fg-4); }
 
-  .br-option {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 8px 0;
-    border-top: 1px solid var(--stroke-0);
-    cursor: pointer;
-    gap: 12px;
-  }
-  .br-option-nested { padding-left: 16px; }
-  .br-option-text {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-  .br-option-label {
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--fg-1);
-  }
-  .br-option-desc {
-    font-size: 11px;
-    color: var(--fg-3);
-  }
-
-  .toggle { display: inline-flex; align-items: center; cursor: pointer; flex-shrink: 0; }
-  .toggle input { display: none; }
-  .toggle-track {
-    width: 30px; height: 16px;
-    border-radius: 8px;
-    background: var(--bg-3);
-    border: 1px solid var(--stroke-0);
-    position: relative;
-    transition: background .15s, border-color .15s;
-  }
-  .toggle input:checked ~ .toggle-track {
-    background: var(--accent);
-    border-color: var(--accent);
-  }
-  .toggle-thumb {
-    position: absolute;
-    top: 1px; left: 1px;
-    width: 12px; height: 12px;
-    border-radius: 50%;
-    background: white;
-    transition: transform .15s;
-  }
-  .toggle input:checked ~ .toggle-track .toggle-thumb {
-    transform: translateX(14px);
-  }
-
   .icon-btn {
     display: inline-flex;
     align-items: center;
@@ -845,5 +660,4 @@
     color: var(--danger, #e5534b);
     white-space: pre-wrap;
   }
-  .br-error.is-hint { color: var(--warning); }
 </style>
