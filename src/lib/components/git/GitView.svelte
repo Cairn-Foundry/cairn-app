@@ -22,6 +22,7 @@
   import StashView from '#lib/components/git/StashView.svelte';
   import TagView from '#lib/components/git/TagView.svelte';
   import BranchView, { type BranchRequest } from '#lib/components/git/BranchView.svelte';
+  import DeleteBranchModal from '#lib/components/git/DeleteBranchModal.svelte';
   import GitBranchBar from '#lib/components/git/GitBranchBar.svelte';
   import MergeRebaseView from '#lib/components/git/MergeRebaseView.svelte';
   import GitignoreView from '#lib/components/git/GitignoreView.svelte';
@@ -978,10 +979,15 @@
     if (stash) await handleSelectStash(stash);
   }
 
-  /** A rename or a delete asked for from a graph chip, handed to the branch list to open. */
+  /** A rename from a graph chip is handed to the branch list; a delete is confirmed over the graph. */
   let branchRequest: BranchRequest | null = null;
+  let deletingBranch: string | null = null;
 
   function openBranchAction(request: BranchRequest) {
+    if (request.action === 'delete') {
+      deletingBranch = request.branch;
+      return;
+    }
     branchRequest = request;
     setLeftTab('branch');
   }
@@ -2571,6 +2577,10 @@
   </div>
 {/if}
 </div>
+
+{#if deletingBranch}
+  <DeleteBranchModal name={deletingBranch} on:close={() => (deletingBranch = null)}/>
+{/if}
 
 {#if discardTarget}
   <!-- svelte-ignore a11y-no-noninteractive-element-interactions -->
