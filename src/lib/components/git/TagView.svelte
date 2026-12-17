@@ -16,6 +16,7 @@
   import { git, createTag, deleteTag, pushTag, deleteRemoteTag, refreshRemoteTags } from '#lib/stores/git';
   import type { GitTag } from '#lib/services/git-service';
   import { relativeTime } from '#lib/utils/format';
+  import { gitErrorText } from '#lib/utils/git/git-error';
 
   let searchQuery = '';
   let loadingName: string | null = null;
@@ -84,7 +85,7 @@
       await createTag(newName.trim(), newMessage.trim(), newTarget, newPush);
       newOpen = false;
     } catch (error) {
-      createError = error instanceof Error ? error.message : String(error);
+      createError = gitErrorText(error);
     } finally {
       isSaving = false;
     }

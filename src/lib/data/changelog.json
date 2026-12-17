@@ -1,5 +1,22 @@
 [
 	{
+		"version": "1.2.1",
+		"date": "",
+		"summary": {
+			"en": "Clearer Git error messages.",
+			"fr": "Des messages d'erreur Git plus clairs."
+		},
+		"changes": [
+			{
+				"kind": "fixed",
+				"text": {
+					"en": "Creating a tag whose name is already taken says so, instead of showing “[object Object]”.",
+					"fr": "Créer un tag dont le nom est déjà pris l'indique clairement, au lieu d'afficher « [object Object] »."
+				}
+			}
+		]
+	},
+	{
 		"version": "1.2.0",
 		"date": "2026-11-23",
 		"summary": {

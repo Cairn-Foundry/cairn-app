@@ -28,7 +28,7 @@
   import { readFile, readFilePreview, fileMtimes, isBinaryPath } from '#lib/services/file-service';
   import { getDiffCommit, getCommitBody, toGitError } from '#lib/services/git-service';
   import type { GitFileDiff, GitDiffHunk, GitError, GitFileStatus } from '#lib/services/git-service';
-  import { describeGitError } from '#lib/utils/git/git-error';
+  import { describeGitError, gitErrorText } from '#lib/utils/git/git-error';
   import type { GitErrorAction } from '#lib/utils/git/git-error';
   import { t } from '#lib/i18n';
   import { relativeTime } from '#lib/utils/format';
@@ -630,7 +630,7 @@
       refPrompt = null;
       await refreshGraph();
     } catch (error) {
-      refError = errorMessage(error);
+      refError = gitErrorText(error);
     } finally {
       isCreatingRef = false;
     }

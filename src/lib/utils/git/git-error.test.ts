@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { toGitError } from "#lib/services/git-service";
-import { describeGitError, worktreeInUsePath } from "./git-error";
+import { describeGitError, gitErrorText, worktreeInUsePath } from "./git-error";
 
 describe("toGitError", () => {
 	it("passes a classified error through untouched", () => {
@@ -69,5 +69,31 @@ describe("worktreeInUsePath", () => {
 
 	it("returns null when the message is about something else", () => {
 		expect(worktreeInUsePath("fatal: branch 'x' already exists")).toBeNull();
+	});
+});
+
+describe("gitErrorText", () => {
+	it("shows the translated title of a classified error", () => {
+		expect(
+			gitErrorText({
+				code: "tag_exists",
+				raw: "fatal: tag 'v1' already exists",
+			}),
+		).toBe("Tag already exists");
+	});
+
+	it("shows git's own output when the error is unclassified", () => {
+		expect(gitErrorText({ code: "unknown", raw: "fatal: odd\n" })).toBe(
+			"fatal: odd",
+		);
+		expect(gitErrorText({ code: "from_the_future", raw: "fatal: new" })).toBe(
+			"fatal: new",
+		);
+	});
+
+	it("never renders an object as [object Object]", () => {
+		expect(gitErrorText("plain")).toBe("plain");
+		expect(gitErrorText(new Error("boom"))).toBe("boom");
+		expect(gitErrorText({ message: "from tauri" })).toBe("from tauri");
 	});
 });
