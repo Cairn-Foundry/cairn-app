@@ -42,7 +42,7 @@
   /** Reads a commit's message body for the hover card; without it the card shows the subject only. */
   export let fetchBody: ((hash: string) => Promise<string>) | null = null;
 
-  const dispatch = createEventDispatcher<{ switchInstance: Instance; createInstanceFromRef: string; selectCommit: GitGraphCommit; selectStash: number; branchAction: BranchRequest; loadMore: void; searchToggle: boolean; refresh: void; commitAction: { action: CommitAction; commit: GitGraphCommit } }>();
+  const dispatch = createEventDispatcher<{ switchInstance: Instance; createInstanceFromRef: string; selectCommit: GitGraphCommit; selectStash: number; branchAction: BranchRequest; fastForward: string; loadMore: void; searchToggle: boolean; refresh: void; commitAction: { action: CommitAction; commit: GitGraphCommit } }>();
 
   let menuCommit: GitGraphCommit | null = null;
   let menuX = 0;
@@ -68,7 +68,7 @@
     menuCommit = null;
     chipMenu = {
       x: Math.min(e.clientX, window.innerWidth - 200),
-      y: Math.min(e.clientY, window.innerHeight - 110),
+      y: Math.min(e.clientY, window.innerHeight - 140),
       branch: chip.label,
       canRename: chip.kind !== 'remote',
       isTag: chip.kind === 'tag',
@@ -78,6 +78,12 @@
   function runChipAction(action: BranchRequest['action']) {
     if (!chipMenu) return;
     dispatch('branchAction', { action, branch: chipMenu.branch });
+    chipMenu = null;
+  }
+
+  function fastForwardChip() {
+    if (!chipMenu) return;
+    dispatch('fastForward', chipMenu.branch);
     chipMenu = null;
   }
 
@@ -747,6 +753,12 @@
       {t('git.branchList.copyName')}
     </button>
     {#if !chipMenu.isTag}
+      {#if chipMenu.canRename && chipMenu.branch !== currentBranch}
+        <button role="menuitem" on:click={fastForwardChip}>
+          <Icon name="download" size={12}/>
+          {t('git.branchList.fastForward')}
+        </button>
+      {/if}
       {#if chipMenu.canRename}
         <button role="menuitem" on:click={() => runChipAction('rename')}>
           <Icon name="edit" size={12}/>

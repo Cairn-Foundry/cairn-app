@@ -1082,6 +1082,14 @@ export async function deleteBranch(
 	await afterBranchWrite(wt);
 }
 
+/** Brings a branch that is not checked out up to its upstream, fetching first. */
+export async function fastForwardBranch(branchName: string): Promise<void> {
+	const wt = worktree();
+	if (!wt) return;
+	await mutate(() => gitService.fastForwardBranch(wt, branchName));
+	await afterBranchWrite(wt);
+}
+
 /** Deletes a branch on the remote, leaving the local one in place. */
 export async function deleteRemoteBranch(
 	branchName: string,

@@ -74,7 +74,7 @@
   import { activeInstance, instances } from '#lib/stores/instance';
   import { openUrl } from '#lib/services/opener-service';
   import { capabilities } from '#lib/stores/integrations';
-  import { getRemoteUrl, reportGitError } from '#lib/stores/git';
+  import { getRemoteUrl, reportGitError, fastForwardBranch } from '#lib/stores/git';
   import type { WebLinkTarget } from '#lib/types/integrations';
   import { forgeLabel, forgeLink } from '#lib/utils/integrations/links';
   import { activateInstance, projects, setGitProfile } from '#lib/stores/project';
@@ -1972,6 +1972,7 @@
         on:selectCommit={(e) => selectCommit(e.detail)}
         on:selectStash={(e) => openStashFromGraph(e.detail)}
         on:branchAction={(e) => openBranchAction(e.detail)}
+        on:fastForward={(e) => fastForwardBranch(e.detail).catch(() => {})}
         on:refresh={() => refreshGraph()}
         on:commitAction={handleCommitAction}
       />

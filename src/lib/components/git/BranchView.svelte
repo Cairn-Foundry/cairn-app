@@ -26,6 +26,7 @@
     deleteBranch,
     deleteRemoteBranch,
     renameBranch,
+    fastForwardBranch,
     refreshRemotes,
     editRemote,
   } from '#lib/stores/git';
@@ -82,6 +83,20 @@
     if (owner) return (t('git.branchList.usedByInstance') as (id: string) => string)(owner.ticket.id);
     if (branch === currentBranch) return t('git.branchList.isCurrent') as string;
     return null;
+  }
+
+  let fastForwarding: string | null = null;
+
+  async function fastForward(branch: string) {
+    if (fastForwarding) return;
+    fastForwarding = branch;
+    try {
+      await fastForwardBranch(branch);
+    } catch {
+      // The failure reaches the error banner through the store.
+    } finally {
+      fastForwarding = null;
+    }
   }
 
   // --- Rename ---
@@ -283,6 +298,17 @@
       {/if}
       <CopyButton value={branch}/>
       <div class="br-actions">
+        {#if branch !== currentBranch}
+          <button
+            class="br-action-btn icon-only"
+            title={t('git.branchList.fastForward') as string}
+            aria-label={t('git.branchList.fastForward') as string}
+            disabled={!!fastForwarding}
+            on:click={() => fastForward(branch)}
+          >
+            {#if fastForwarding === branch}<Spinner size={11}/>{:else}<Icon name="download" size={11}/>{/if}
+          </button>
+        {/if}
         <button
           class="br-action-btn icon-only"
           title={locked ?? t('git.branchList.rename') as string}

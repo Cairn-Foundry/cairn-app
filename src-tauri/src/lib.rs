@@ -282,6 +282,7 @@ pub fn run() {
             git_create_branch,
             git_delete_branch,
             git_delete_remote_branch,
+            git_fast_forward_branch,
             git_rename_branch,
             git_push,
             git_pull,
