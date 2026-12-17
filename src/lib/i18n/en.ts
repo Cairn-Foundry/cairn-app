@@ -1939,6 +1939,7 @@ export const en = {
 				"This branch has commits that are not merged anywhere. Turn on the force option to delete it anyway.",
 			chipMenuLabel: "Branch actions",
 			copyName: "Copy name",
+			fastForward: "Update from the remote",
 		},
 		remotes: {
 			title: "Remotes",
@@ -2274,6 +2275,14 @@ export const en = {
 				branch_not_merged: {
 					title: "Branch not fully merged",
 					hint: "This branch carries commits that exist nowhere else. Deleting it would lose them.",
+				},
+				branch_diverged: {
+					title: "Branch has diverged from the remote",
+					hint: "It has commits the remote does not, so it cannot be fast-forwarded. Check it out to merge or rebase.",
+				},
+				branch_no_tracking: {
+					title: "Branch tracks no remote branch",
+					hint: "There is nothing to update it from. Push it with an upstream first.",
 				},
 				ref_not_found: {
 					title: "Reference not found",

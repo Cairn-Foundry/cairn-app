@@ -80,7 +80,7 @@ pub use git::{
     git_stage_file, git_unstage_file, git_stage_all, git_unstage_all,
     git_get_identity, git_commit, git_amend_commit, git_head_message,
     git_current_branch, git_checkout_branch, git_create_branch, git_delete_branch,
-    git_delete_remote_branch, git_rename_branch,
+    git_delete_remote_branch, git_fast_forward_branch, git_rename_branch,
     git_push, git_pull, git_fetch, git_remote_status, git_remote_url,
     git_remote_list, git_remote_add, git_remote_rename, git_remote_set_url, git_remote_remove,
     git_branch_divergence, git_remove_index_lock, git_stage_files, git_unstage_files, git_discard_files,

@@ -1,5 +1,22 @@
 [
 	{
+		"version": "1.2.1",
+		"date": "",
+		"summary": {
+			"en": "A branch you are not on can be updated from its remote.",
+			"fr": "Une branche sur laquelle vous n'êtes pas peut être mise à jour depuis son distant."
+		},
+		"changes": [
+			{
+				"kind": "added",
+				"text": {
+					"en": "Update a branch you have not checked out from its remote, from its label in the Git graph or from the branch list. Cairn fetches it and fast-forwards it, and refuses when the branch has commits of its own.",
+					"fr": "Mettez à jour depuis son distant une branche sur laquelle vous n'avez pas fait de checkout, depuis son étiquette dans le graph Git ou depuis la liste des branches. Cairn la fetch et la fait avancer en fast-forward, et refuse si la branche porte ses propres commits."
+				}
+			}
+		]
+	},
+	{
 		"version": "1.2.0",
 		"date": "2026-11-23",
 		"summary": {

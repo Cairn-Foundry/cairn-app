@@ -209,7 +209,7 @@ pub fn classify(raw: &str) -> &'static str {
         // HEAD points at a commit rather than a branch.
         return "detached_head";
     }
-    if contains_any(&s, &["is already used by worktree at", "is already checked out at"]) {
+    if contains_any(&s, &["is already used by worktree at", "is already checked out at", "refusing to fetch into branch"]) {
         // The branch is checked out in another worktree, which owns it exclusively.
         return "branch_in_use";
     }

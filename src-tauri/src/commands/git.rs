@@ -1806,6 +1806,36 @@ pub async fn git_delete_remote_branch(worktree_path: String, remote: String, bra
     Ok(())
 }
 
+/// Fast-forwards a local branch to its upstream without checking it out; refuses to rewrite it.
+#[tauri::command]
+pub async fn git_fast_forward_branch(worktree_path: String, branch_name: String) -> Result<(), GitError> {
+    reject_option_like(&branch_name)?;
+    let expanded = expand(&worktree_path);
+    let config = |key: &str| -> Option<String> {
+        let out = git_cmd(&expanded)
+            .args(["config", "--get", &format!("branch.{branch_name}.{key}")])
+            .output()
+            .ok()?;
+        let value = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        (out.status.success() && !value.is_empty()).then_some(value)
+    };
+    let (Some(remote), Some(merge)) = (config("remote"), config("merge")) else {
+        return Err(GitError::new("branch_no_tracking", format!("{branch_name} tracks no remote branch"))
+            .with_context(branch_name));
+    };
+    let out = git_cmd(&expanded)
+        .args(["fetch", "--", &remote, &format!("{merge}:refs/heads/{branch_name}")])
+        .output()?;
+    if out.status.success() {
+        return Ok(());
+    }
+    let err = GitError::from_process(&out);
+    if err.raw.contains("non-fast-forward") {
+        return Err(GitError::new("branch_diverged", err.raw).with_context(branch_name));
+    }
+    Err(err)
+}
+
 #[tauri::command]
 /// Renames a local branch. Its upstream, if any, keeps the old name until pushed anew.
 pub async fn git_rename_branch(worktree_path: String, old_name: String, new_name: String) -> Result<(), GitError> {
@@ -3521,6 +3551,61 @@ diff --git a/two.txt b/two.txt
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.path);
         }
+    }
+
+    /// A clone of `origin` on master, with `develop` tracking origin/develop one commit behind.
+    fn repo_with_stale_develop() -> (TempRepo, TempRepo) {
+        let origin = TempRepo::new();
+        origin.commit("a.txt", "one\n", "first");
+        origin.git(&["branch", "develop"]);
+        let local = TempRepo::new();
+        local.git(&["remote", "add", "origin", &origin.wt()]);
+        local.git(&["fetch", "-q", "origin"]);
+        local.git(&["checkout", "-q", "-b", "master", "origin/master"]);
+        local.git(&["branch", "--track", "develop", "origin/develop"]);
+        origin.git(&["checkout", "-q", "develop"]);
+        origin.commit("b.txt", "two\n", "second");
+        (origin, local)
+    }
+
+    fn rev(repo: &TempRepo, rev: &str) -> String {
+        String::from_utf8_lossy(&repo.git(&["rev-parse", rev]).stdout).trim().to_string()
+    }
+
+    #[tokio::test]
+    async fn fast_forward_branch_moves_a_branch_that_is_not_checked_out() {
+        let (origin, local) = repo_with_stale_develop();
+        git_fast_forward_branch(local.wt(), "develop".into()).await.unwrap();
+        assert_eq!(rev(&local, "develop"), rev(&origin, "develop"));
+        assert_eq!(rev(&local, "HEAD"), rev(&local, "master"));
+    }
+
+    #[tokio::test]
+    async fn fast_forward_branch_refuses_a_diverged_branch() {
+        let (_origin, local) = repo_with_stale_develop();
+        local.git(&["checkout", "-q", "develop"]);
+        local.commit("c.txt", "local\n", "local only");
+        local.git(&["checkout", "-q", "master"]);
+        let before = rev(&local, "develop");
+        let err = git_fast_forward_branch(local.wt(), "develop".into()).await.unwrap_err();
+        assert_eq!(err.code, "branch_diverged");
+        assert_eq!(rev(&local, "develop"), before);
+    }
+
+    #[tokio::test]
+    async fn fast_forward_branch_needs_a_tracking_branch() {
+        let (_origin, local) = repo_with_stale_develop();
+        local.git(&["branch", "solo"]);
+        let err = git_fast_forward_branch(local.wt(), "solo".into()).await.unwrap_err();
+        assert_eq!(err.code, "branch_no_tracking");
+    }
+
+    #[tokio::test]
+    async fn fast_forward_branch_leaves_the_checked_out_branch_to_pull() {
+        let (_origin, local) = repo_with_stale_develop();
+        local.git(&["checkout", "-q", "develop"]);
+        let err = git_fast_forward_branch(local.wt(), "develop".into()).await.unwrap_err();
+        assert_eq!(err.code, "branch_in_use");
     }
 
     #[tokio::test]
