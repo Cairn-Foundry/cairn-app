@@ -213,6 +213,9 @@ pub fn classify(raw: &str) -> &'static str {
         // The branch is checked out in another worktree, which owns it exclusively.
         return "branch_in_use";
     }
+    if s.contains("fatal: tag '") && s.contains("' already exists") {
+        return "tag_exists";
+    }
     if contains_all(&s, &["branch", "already exists"]) || s.contains("already exists and is not a valid") {
         // The branch name is already taken.
         return "branch_exists";
@@ -314,6 +317,8 @@ mod tests {
             classify("error: pathspec 'nope' did not match any file(s) known to git"),
             "ref_not_found"
         );
+        assert_eq!(classify("fatal: tag 'v1.0' already exists"), "tag_exists");
+        assert_eq!(classify("fatal: tag 'branch-x' already exists"), "tag_exists");
     }
 
     #[test]
