@@ -701,7 +701,7 @@ pub struct NoteConflict {
     pub entries: Vec<ConflictEntry>,
 }
 
-/// `daily.sync-conflict-20261218-235600-KURLALI.md` → (`daily.md`, `KURLALI`).
+/// `daily.sync-conflict-20261218-235600-QX7RT2M.md` → (`daily.md`, `QX7RT2M`).
 fn conflict_parts(conflict: &str) -> Option<(String, String)> {
     let (stem, rest) = conflict.split_once(CONFLICT_MARK)?;
     let device = rest.strip_suffix(".md")?.rsplit('-').next()?.to_string();
@@ -1037,11 +1037,11 @@ mod tests {
         let dir = temp_dir("resolve");
         let mine = "---\ntitle: A\n---\n\n- [ ] one\n- [ ] test 3\n\nclosing prose\n";
         std::fs::write(dir.join("a.md"), mine).unwrap();
-        let copy = "a.sync-conflict-20261218-235600-KURLALI.md";
+        let copy = "a.sync-conflict-20261218-235600-QX7RT2M.md";
         std::fs::write(dir.join(copy), "---\ntitle: A\n---\n\n- [ ] one\n- [ ] test 2\n").unwrap();
 
         let conflict = read_conflict(&dir, copy).unwrap();
-        assert_eq!((conflict.file.as_str(), conflict.device.as_str()), ("a.md", "KURLALI"));
+        assert_eq!((conflict.file.as_str(), conflict.device.as_str()), ("a.md", "QX7RT2M"));
         assert_eq!(resolve_conflict(&dir, copy, "old", &[]), Err("stale".into()));
 
         let blocks: Vec<Vec<String>> = conflict.entries.iter()
@@ -1061,7 +1061,7 @@ mod tests {
     #[test]
     fn a_conflict_on_a_deleted_group_restores_it_from_the_copy() {
         let dir = temp_dir("resolve-gone");
-        let copy = "b.sync-conflict-20261218-235600-KURLALI.md";
+        let copy = "b.sync-conflict-20261218-235600-QX7RT2M.md";
         std::fs::write(dir.join(copy), "---\ntitle: B\n---\n- [ ] kept\n").unwrap();
         let conflict = read_conflict(&dir, copy).unwrap();
         assert_eq!(conflict.title, "B");

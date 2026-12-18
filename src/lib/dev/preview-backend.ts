@@ -930,7 +930,7 @@ function editNoteLine(
 }
 
 const noteConflicts = new Set(
-	isEmpty ? [] : ["2026-12-17-daily.sync-conflict-20261218-235600-KURLALI.md"],
+	isEmpty ? [] : ["2026-12-17-daily.sync-conflict-20261218-235600-QX7RT2M.md"],
 );
 
 function previewItem(text: string, extra: Record<string, unknown> = {}) {
@@ -1045,7 +1045,7 @@ const noteOverrides: Record<
 	notes_conflict: (a) => ({
 		file: "2026-12-17-daily.md",
 		conflict: a.conflict,
-		device: "KURLALI",
+		device: "QX7RT2M",
 		title: "Daily",
 		content: "",
 		entries: [
