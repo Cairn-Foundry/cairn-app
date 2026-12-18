@@ -1,5 +1,22 @@
 [
 	{
+		"version": "1.3.0",
+		"date": "",
+		"summary": {
+			"en": "Notes taken away from the desk become agent sessions: a home section gathers them, and the points you pick go to the Agent step.",
+			"fr": "Les notes prises loin du bureau deviennent des sessions d'agent : une section de l'accueil les rassemble, et les points choisis partent vers l'étape Agent."
+		},
+		"changes": [
+			{
+				"kind": "added",
+				"text": {
+					"en": "A Notes section on the home screen gathers points taken in a meeting or a demo, group by group, and sends the ones you pick to the Agent step: as the prompt of a new session, or as more context for a conversation already there. A shortcut (Ctrl+Alt+N) adds a point from anywhere. Notes are plain markdown files in a folder of your choice, so a folder synced with your phone (Syncthing...) lets you take them away from the desk. Points can be edited, reordered or dragged to another group, ticked or deleted in bulk; a group can be renamed, tied to a project or deleted, and a search filters the list. When the same group changed on two devices before they synced, the conflict copy is resolved point by point: what both versions share is kept, and only what differs is put to you.",
+					"fr": "Une section Notes sur l'accueil rassemble les points pris en réunion ou en démo, groupe par groupe, et envoie ceux que vous choisissez à l'étape Agent : comme prompt d'une nouvelle session, ou comme contexte en plus pour une conversation déjà ouverte. Un raccourci (Ctrl+Alt+N) ajoute un point depuis n'importe où. Les notes sont de simples fichiers markdown dans le dossier de votre choix : un dossier synchronisé avec votre téléphone (Syncthing...) permet de les prendre loin du bureau. Les points se modifient, se réordonnent ou changent de groupe par glisser-déposer, se cochent ou se suppriment par lot ; un groupe se renomme, se rattache à un projet ou se supprime, et une recherche filtre la liste. Quand le même groupe a changé sur deux appareils avant leur synchronisation, la copie en conflit se résout point par point : ce que les deux versions partagent est gardé, seul ce qui diffère vous est soumis."
+				}
+			}
+		]
+	},
+	{
 		"version": "1.2.0",
 		"date": "2026-11-23",
 		"summary": {

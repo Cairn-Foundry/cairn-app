@@ -509,6 +509,10 @@ export const en = {
 				label: "Open formatting",
 				description: "Show the code formatting tool for this project",
 			},
+			captureNote: {
+				label: "Take a note",
+				description: "Add a point to your notes from anywhere in the app",
+			},
 			goHome: {
 				label: "Go to home",
 				description: "Leave the workspace and go back to the home screen",
@@ -2495,6 +2499,112 @@ export const en = {
 		ariaChecking: "Checking for updates",
 	},
 
+	notes: {
+		title: "Notes",
+		prompt: {
+			newLead: (groups: string) => `Notes taken during ${groups}:`,
+			appendLead: (groups: string) =>
+				`More context, from my notes taken during ${groups}:`,
+			ticket: (key: string) => `Related ticket: ${key}.`,
+			newTail:
+				"Work out what each point asks for and propose a plan before changing code.",
+			appendTail: "Take this into account in what you are doing.",
+		},
+		subtitle:
+			"Points taken in a meeting or a demo, turned into agent sessions once you are back at your desk.",
+		folder: "Notes folder",
+		folderHint:
+			"Markdown files, one per group. Point it at a folder your phone syncs (Syncthing...) to take notes away from the desk.",
+		folderChange: "Change",
+		folderReset: "Use the default",
+		folderPick: "Pick the notes folder",
+		conflicts: (n: number) =>
+			n > 1
+				? `${n} conflict copies were left by the sync. Resolve them point by point.`
+				: "A conflict copy was left by the sync. Resolve it point by point.",
+		conflict: {
+			resolve: "Resolve",
+			title: (title: string) => `Conflict on "${title}"`,
+			intro: (device: string) =>
+				`The same group changed on two devices before they synced. The sync kept one version and set aside the copy from device ${device}. Choose what the group keeps; the copy is deleted afterwards.`,
+			same: (n: number) =>
+				n > 1
+					? `${n} points are identical on both sides and stay as they are.`
+					: "1 point is identical on both sides and stays as it is.",
+			current: "Current version",
+			copy: (device: string) => `Copy from ${device}`,
+			onlyCurrent: "Only in the current version",
+			onlyCopy: (device: string) => `Only in the copy from ${device}`,
+			changed: "Written differently on each side",
+			keep: "Keep",
+			both: "Both",
+			allBoth: "Keep everything",
+			allCurrent: "Keep the current version",
+			allCopy: "Take the copy",
+			noDiff:
+				"Both versions have the same points: the copy can simply be deleted.",
+			apply: "Merge",
+			applyEmpty: "Delete the copy",
+		},
+		groupLabel: "Group",
+		newGroup: "New group",
+		groupTitlePlaceholder: "Daily, Architecture review, Client demo...",
+		pointPlaceholder: "A point, then Enter (Shift+Enter for a new line)",
+		add: "Add",
+		addedCount: (n: number) => `${n} point${n > 1 ? "s" : ""} added`,
+		captureTitle: "Take a note",
+		captureHint:
+			"Enter adds the point and keeps the field open, Shift+Enter starts a new line. Escape closes.",
+		empty: "No note yet",
+		emptyDesc:
+			"Add a point above, press the capture shortcut from anywhere, or drop markdown files in the notes folder.",
+		showDone: "Show handled points",
+		hiddenDone: (n: number) => `${n} handled`,
+		markDone: "Mark as handled",
+		markOpen: "Mark as not handled",
+		remove: "Delete the point",
+		select: "Select for a session",
+		selected: (n: number) => `${n} point${n > 1 ? "s" : ""} selected`,
+		clearSelection: "Clear the selection",
+		project: "Project",
+		instance: "Instance",
+		baseFolder: "Project folder",
+		conversation: "Conversation",
+		ticket: "Ticket (optional)",
+		newSession: "New session",
+		appendToSession: "Add to the session",
+		noConversation: "No conversation in this instance yet",
+		linkedTo: (where: string) => `Sent to ${where}`,
+		search: "Search the notes",
+		allGroups: "All groups",
+		noMatch: "No point matches",
+		selectAll: "Select all",
+		deselectAll: "Deselect all",
+		edit: "Edit the point",
+		editCancel: "Cancel the changes",
+		editHint: "Enter saves, Shift+Enter starts a new line, Escape cancels.",
+		markSelectedDone: "Mark as handled",
+		deleteSelected: "Delete",
+		moveTo: "Move to...",
+		drag: "Drag to reorder, or onto another group",
+		deleteTitle: (n: number) =>
+			n > 1 ? `Delete these ${n} points?` : "Delete this point?",
+		deleteConfirm: "Delete",
+		deleteHint:
+			"The points are removed from their markdown file. Hold Shift while clicking a trash can to delete without this question.",
+		deleteGroup: "Delete the group",
+		renameGroup: "Rename the group",
+		deleteGroupTitle: (title: string) => `Delete the group "${title}"?`,
+		deleteGroupHint: (n: number) =>
+			`Its markdown file is deleted, with its ${n} point${n > 1 ? "s" : ""}. Hold Shift while clicking to delete without this question.`,
+		groupProject: "Project of the group",
+		noProject: "No project",
+		openGroup: "Show the group",
+		linkedConversation: (where: string) =>
+			`Sent to ${where}. Click to open the conversation.`,
+		stale: "The file changed in the meantime: the list was reloaded.",
+		failed: "The note could not be saved.",
+	},
 	tickets: {
 		search: "Search tickets...",
 		scopeLabel: "Ticket scope",
@@ -2538,6 +2648,7 @@ export const en = {
 			projects: "Projects",
 			tickets: "Tickets",
 			integrations: "Integrations",
+			notes: "Notes",
 			conversations: "Conversations",
 			ai: "Artificial Intelligences",
 			features: "Features",

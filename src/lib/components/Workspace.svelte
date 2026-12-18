@@ -60,6 +60,7 @@
   import ShortcutReference from '#lib/components/ShortcutReference.svelte';
   import TicketPanel from '#lib/components/layout/TicketPanel.svelte';
   import BranchSwitcher from '#lib/components/git/BranchSwitcher.svelte';
+  import { noteCaptureOpen } from '#lib/stores/notes';
 
   export let openProjects: { id: string; name: string; color: string }[];
   export let activeProjectId: string;
@@ -143,7 +144,7 @@
    */
   const APP_ACTIONS: ShortcutId[] = [
     'toggleFullscreen', 'toggleTools', 'openTerminal', 'openCommands',
-    'openEnv', 'openFormatting', 'goHome', 'reloadEditor', 'reloadProject',
+    'openEnv', 'openFormatting', 'captureNote', 'goHome', 'reloadEditor', 'reloadProject',
     'createMergeRequest', 'openBranchOnForge', 'retryLastPipeline',
     'reviewNextExcerpt', 'reviewPrevExcerpt', 'reviewNextChapter', 'reviewPrevChapter',
     'reviewMarkSeen', 'reviewComment', 'reviewDismiss', 'reviewToggleMode',
@@ -163,6 +164,7 @@
       case 'openCommands':     if (activeInstance) selectTool('commands'); break;
       case 'openEnv':          if (activeInstance) selectTool('env'); break;
       case 'openFormatting':   if (activeInstance) selectTool('formatting'); break;
+      case 'captureNote':      noteCaptureOpen.set(true); break;
       case 'goHome':           dispatch('goHome'); break;
       case 'createMergeRequest': if (activeInstance) requestMergeRequestForm(); break;
       case 'openBranchOnForge':  await openBranchOnForge(); break;

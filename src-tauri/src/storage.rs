@@ -142,6 +142,16 @@ pub fn agent_signals_dir() -> Result<PathBuf, String> {
     Ok(cairn_dir()?.join("agent-signals"))
 }
 
+/// Where notes are kept when no folder is chosen in the settings.
+pub fn default_notes_dir() -> Result<PathBuf, String> {
+    Ok(cairn_dir()?.join("notes"))
+}
+
+/// What Cairn tied each note item to (project, instance, conversation).
+pub fn notes_links_file() -> Result<PathBuf, String> {
+    Ok(cairn_dir()?.join("notes-links.json"))
+}
+
 /// Formatter configuration for the project.
 pub fn project_formatting_file(project_id: &str) -> Result<PathBuf, String> {
     Ok(cairn_dir()?.join("projects").join(project_id).join("formatting.json"))

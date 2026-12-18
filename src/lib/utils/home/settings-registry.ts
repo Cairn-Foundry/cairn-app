@@ -77,6 +77,14 @@ const SECTION_SETTINGS: SettingEntry[] = [
 		group: s("integrations.title"),
 		homeSection: "integrations",
 	},
+	{
+		label: s("notes.folder"),
+		desc: s("notes.folderHint"),
+		keywords: [],
+		tab: "general",
+		group: s("notes.title"),
+		homeSection: "notes",
+	},
 ];
 
 /** Every setting: the tabs' own, the home sections', and one per shortcut. */

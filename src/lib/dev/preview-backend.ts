@@ -830,7 +830,292 @@ const LANGUAGE_SERVERS = [
 	}),
 ];
 
+const NOTES_DIR = "/Users/dev/Sync/notes";
+const noteFiles = new Map<
+	string,
+	{ title: string; date: string; project?: string; lines: string[] }
+>(
+	isEmpty
+		? []
+		: [
+				[
+					"2026-12-17-daily.md",
+					{
+						title: "Daily",
+						date: "2026-12-17",
+						lines: [
+							"- [ ] Reprioritise the watcher fix before the demo #cairn ^n1a2b",
+							"  Paul needs it for Friday",
+							"- [ ] Decision: drop the compact mode of the project list",
+							"- [x] Answer the question about the release date ^n3c4d",
+						],
+					},
+				],
+				[
+					"2026-12-16-client-demo.md",
+					{
+						title: "Client demo",
+						date: "2026-12-16",
+						lines: [
+							"- [ ] The ticket list is hard to read on a laptop screen",
+							"- [ ] They want to filter the pipelines by author #api",
+							"- [ ] Export the review comments as markdown",
+						],
+					},
+				],
+			],
+);
+const noteLinks: Record<string, Record<string, string>> = {
+	n3c4d: {
+		projectId: "cairn",
+		instanceId: "__base__",
+		conversationId: "",
+		ticket: "",
+	},
+};
+let noteSeq = 0;
+
+function parseNoteFile(file: string) {
+	const note = noteFiles.get(file);
+	if (!note) return null;
+	const items: Record<string, unknown>[] = [];
+	note.lines.forEach((raw, line) => {
+		const m = raw.match(/^[-*] (?:\[([ xX])\] )?(.*)$/);
+		if (!m) {
+			const last = items[items.length - 1];
+			if (last && /^\s+\S/.test(raw)) {
+				last.detail = last.detail
+					? `${last.detail}\n${raw.trim()}`
+					: raw.trim();
+				last.source = `${last.source}\n${raw.trim()}`;
+			}
+			return;
+		}
+		let rest = m[2];
+		const id = rest.match(/ \^([a-z0-9-]{4,12})$/)?.[1] ?? null;
+		if (id) rest = rest.slice(0, -(id.length + 2));
+		const tags = [...rest.matchAll(/(?:^|\s)#([\w-]+)/g)].map((t) => t[1]);
+		const text = rest.replace(/(?:^|\s)#[\w-]+/g, "").trim();
+		items.push({
+			line,
+			raw,
+			id,
+			text,
+			detail: "",
+			source: rest,
+			done: m[1] === "x" || m[1] === "X",
+			tags,
+		});
+	});
+	return {
+		file,
+		title: note.title,
+		date: note.date,
+		modified: 0,
+		project: note.project ?? "",
+		items,
+	};
+}
+
+function editNoteLine(
+	a: Record<string, unknown>,
+	edit: (raw: string) => string | null,
+) {
+	const note = noteFiles.get(a.file as string);
+	const line = a.line as number;
+	if (!note || note.lines[line] !== a.raw) throw new Error("stale");
+	const next = edit(note.lines[line]);
+	if (next === null) note.lines.splice(line, 1);
+	else note.lines[line] = next;
+}
+
+const noteConflicts = new Set(
+	isEmpty ? [] : ["2026-12-17-daily.sync-conflict-20261218-235600-QX7RT2M.md"],
+);
+
+function previewItem(text: string, extra: Record<string, unknown> = {}) {
+	return {
+		line: 0,
+		raw: `- [ ] ${text}`,
+		id: null,
+		text,
+		detail: "",
+		source: text,
+		done: false,
+		tags: [],
+		...extra,
+	};
+}
+
+const noteOverrides: Record<
+	string,
+	(args: Record<string, unknown>) => unknown
+> = {
+	notes_watch: () => NOTES_DIR,
+	notes_list: () => ({
+		dir: NOTES_DIR,
+		groups: [...noteFiles.keys()]
+			.map(parseNoteFile)
+			.sort((x, y) => (y?.date ?? "").localeCompare(x?.date ?? "")),
+		conflicts: [...noteConflicts],
+	}),
+	notes_links: () => noteLinks,
+	notes_set_links: (a) => {
+		for (const id of a.ids as string[])
+			noteLinks[id] = a.link as Record<string, string>;
+	},
+	notes_add: (a) => {
+		let file = a.file as string | null;
+		if (!file) {
+			const title = (a.title as string).trim() || "Notes";
+			file = `2026-12-18-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.md`;
+			noteFiles.set(file, { title, date: "2026-12-18", lines: [] });
+		}
+		for (const text of a.texts as string[]) {
+			const [first, ...more] = text
+				.split("\n")
+				.map((l) => l.trim())
+				.filter(Boolean);
+			if (!first) continue;
+			noteFiles
+				.get(file)
+				?.lines.push(
+					`- [ ] ${first} ^p${(noteSeq++).toString(36).padStart(4, "0")}`,
+					...more.map((l) => `  ${l}`),
+				);
+		}
+		return file;
+	},
+	notes_set_done: (a) =>
+		editNoteLine(a, (raw) =>
+			raw.replace(/^([-*] )(?:\[[ xX]\] )?/, `$1[${a.done ? "x" : " "}] `),
+		),
+	notes_remove: (a) => {
+		const note = noteFiles.get(a.file as string);
+		editNoteLine(a, () => null);
+		const line = a.line as number;
+		while (note && /^\s+\S/.test(note.lines[line] ?? ""))
+			note.lines.splice(line, 1);
+	},
+	notes_update: (a) => {
+		const note = noteFiles.get(a.file as string);
+		const line = a.line as number;
+		if (!note || note.lines[line] !== a.raw) throw new Error("stale");
+		const [first, ...more] = (a.text as string)
+			.split("\n")
+			.map((l) => l.trim())
+			.filter(Boolean);
+		const head =
+			(a.raw as string).match(/^([-*] (?:\[[ xX]\] )?)/)?.[1] ?? "- ";
+		const id = (a.raw as string).match(/ (\^[a-z0-9-]{4,12})$/)?.[1];
+		let end = line + 1;
+		while (/^\s+\S/.test(note.lines[end] ?? "")) end++;
+		note.lines.splice(
+			line,
+			end - line,
+			`${head}${first}${id ? ` ${id}` : ""}`,
+			...more.map((l) => `  ${l}`),
+		);
+	},
+	notes_move: (a) => {
+		const from = noteFiles.get(a.file as string);
+		const to = noteFiles.get(a.toFile as string);
+		const line = a.line as number;
+		if (!from || !to || from.lines[line] !== a.raw) throw new Error("stale");
+		let end = line + 1;
+		while (/^\s+\S/.test(from.lines[end] ?? "")) end++;
+		const beforeLine = a.beforeLine as number | null;
+		if (
+			from === to &&
+			beforeLine !== null &&
+			beforeLine >= line &&
+			beforeLine < end
+		)
+			return;
+		const block = from.lines.splice(line, end - line);
+		let at: number;
+		if (beforeLine === null) at = to.lines.length;
+		else
+			at =
+				from === to && beforeLine > line
+					? beforeLine - block.length
+					: beforeLine;
+		to.lines.splice(at, 0, ...block);
+	},
+	notes_conflict: (a) => ({
+		file: "2026-12-17-daily.md",
+		conflict: a.conflict,
+		device: "QX7RT2M",
+		title: "Daily",
+		content: "",
+		entries: [
+			{
+				kind: "same",
+				mine: previewItem("Reprioritise the watcher fix before the demo"),
+				theirs: null,
+				mineLines: ["- [ ] Reprioritise the watcher fix before the demo"],
+				theirsLines: [],
+			},
+			{
+				kind: "changed",
+				mine: previewItem(
+					"Decision: drop the compact mode of the project list",
+				),
+				theirs: previewItem(
+					"Decision: keep the compact mode, but off by default",
+					{ detail: "Paul uses it on his laptop" },
+				),
+				mineLines: [
+					"- [ ] Decision: drop the compact mode of the project list",
+				],
+				theirsLines: [
+					"- [ ] Decision: keep the compact mode, but off by default",
+					"  Paul uses it on his laptop",
+				],
+			},
+			{
+				kind: "mine",
+				mine: previewItem("Answer the question about the release date", {
+					done: true,
+				}),
+				theirs: null,
+				mineLines: ["- [x] Answer the question about the release date"],
+				theirsLines: [],
+			},
+			{
+				kind: "theirs",
+				mine: null,
+				theirs: previewItem("Ask Ada about the review guide", {
+					tags: ["review"],
+				}),
+				mineLines: [],
+				theirsLines: ["- [ ] Ask Ada about the review guide #review"],
+			},
+		],
+	}),
+	notes_resolve_conflict: (a) => {
+		noteConflicts.delete(a.conflict as string);
+	},
+	notes_delete_group: (a) => {
+		noteFiles.delete(a.file as string);
+	},
+	notes_set_group_title: (a) => {
+		const note = noteFiles.get(a.file as string);
+		if (note) note.title = (a.title as string).trim();
+	},
+	notes_set_group_project: (a) => {
+		const note = noteFiles.get(a.file as string);
+		if (note) note.project = a.project as string;
+	},
+	notes_ensure_id: (a) => {
+		const id = `p${(noteSeq++).toString(36).padStart(4, "0")}`;
+		editNoteLine(a, (raw) => `${raw} ^${id}`);
+		return id;
+	},
+};
+
 const overrides: Record<string, (args: Record<string, unknown>) => unknown> = {
+	...noteOverrides,
 	list_language_servers: () => LANGUAGE_SERVERS,
 	get_listing: () =>
 		isEmpty
