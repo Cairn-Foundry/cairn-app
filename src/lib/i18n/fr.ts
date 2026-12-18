@@ -519,6 +519,11 @@ export const fr = {
 				label: "Ouvrir le formatage",
 				description: "Afficher l'outil de formatage du code de ce projet",
 			},
+			captureNote: {
+				label: "Prendre une note",
+				description:
+					"Ajouter un point à vos notes depuis n'importe où dans l'app",
+			},
 			goHome: {
 				label: "Revenir à l'accueil",
 				description: "Quitter l'espace de travail et revenir à l'accueil",
@@ -2534,6 +2539,91 @@ export const fr = {
 		ariaChecking: "Recherche de mises à jour",
 	},
 
+	notes: {
+		title: "Notes",
+		prompt: {
+			newLead: (groups: string) => `Notes prises pendant ${groups} :`,
+			appendLead: (groups: string) =>
+				`Du contexte en plus, tiré de mes notes prises pendant ${groups} :`,
+			ticket: (key: string) => `Ticket lié : ${key}.`,
+			newTail:
+				"Identifie ce que demande chaque point et propose un plan avant de modifier le code.",
+			appendTail: "Tiens-en compte dans ce que tu es en train de faire.",
+		},
+		subtitle:
+			"Les points pris en réunion ou en démo, transformés en sessions d'agent une fois de retour au bureau.",
+		folder: "Dossier des notes",
+		folderHint:
+			"Des fichiers markdown, un par groupe. Pointez-le vers un dossier que votre téléphone synchronise (Syncthing...) pour prendre des notes loin du bureau.",
+		folderChange: "Changer",
+		folderReset: "Revenir au dossier par défaut",
+		folderPick: "Choisir le dossier des notes",
+		conflicts: (n: number) =>
+			n > 1
+				? `${n} copies en conflit laissées par la synchronisation. Fusionnez-les à la main, puis supprimez-les.`
+				: "Une copie en conflit a été laissée par la synchronisation. Fusionnez-la à la main, puis supprimez-la.",
+		groupLabel: "Groupe",
+		newGroup: "Nouveau groupe",
+		groupTitlePlaceholder: "Daily, Point archi, Démo client...",
+		pointPlaceholder:
+			"Un point, puis Entrée (Maj+Entrée pour aller à la ligne)",
+		add: "Ajouter",
+		addedCount: (n: number) =>
+			`${n} point${n > 1 ? "s" : ""} ajouté${n > 1 ? "s" : ""}`,
+		captureTitle: "Prendre une note",
+		captureHint:
+			"Entrée ajoute le point et garde le champ ouvert, Maj+Entrée va à la ligne. Échap ferme.",
+		empty: "Aucune note pour l'instant",
+		emptyDesc:
+			"Ajoutez un point ci-dessus, utilisez le raccourci de capture depuis n'importe où, ou déposez des fichiers markdown dans le dossier des notes.",
+		showDone: "Afficher les points traités",
+		hiddenDone: (n: number) => `${n} traité${n > 1 ? "s" : ""}`,
+		markDone: "Marquer comme traité",
+		markOpen: "Marquer comme non traité",
+		remove: "Supprimer le point",
+		select: "Sélectionner pour une session",
+		selected: (n: number) =>
+			`${n} point${n > 1 ? "s" : ""} sélectionné${n > 1 ? "s" : ""}`,
+		clearSelection: "Vider la sélection",
+		project: "Projet",
+		instance: "Instance",
+		baseFolder: "Dossier du projet",
+		conversation: "Conversation",
+		ticket: "Ticket (facultatif)",
+		newSession: "Nouvelle session",
+		appendToSession: "Ajouter à la session",
+		noConversation: "Aucune conversation dans cette instance",
+		linkedTo: (where: string) => `Envoyé vers ${where}`,
+		search: "Rechercher dans les notes",
+		allGroups: "Tous les groupes",
+		noMatch: "Aucun point ne correspond",
+		selectAll: "Tout sélectionner",
+		deselectAll: "Tout désélectionner",
+		edit: "Modifier le point",
+		editCancel: "Annuler les modifications",
+		editHint: "Entrée enregistre, Maj+Entrée va à la ligne, Échap annule.",
+		markSelectedDone: "Marquer comme traités",
+		deleteSelected: "Supprimer",
+		moveTo: "Déplacer vers...",
+		drag: "Glisser pour réordonner, ou vers un autre groupe",
+		deleteTitle: (n: number) =>
+			n > 1 ? `Supprimer ces ${n} points ?` : "Supprimer ce point ?",
+		deleteConfirm: "Supprimer",
+		deleteHint:
+			"Les points sont retirés de leur fichier markdown. Maintenez Maj en cliquant sur une corbeille pour supprimer sans cette question.",
+		deleteGroup: "Supprimer le groupe",
+		renameGroup: "Renommer le groupe",
+		deleteGroupTitle: (title: string) => `Supprimer le groupe « ${title} » ?`,
+		deleteGroupHint: (n: number) =>
+			`Son fichier markdown est supprimé, avec ses ${n} point${n > 1 ? "s" : ""}. Maintenez Maj en cliquant pour supprimer sans cette question.`,
+		groupProject: "Projet du groupe",
+		noProject: "Aucun projet",
+		openGroup: "Voir le groupe",
+		linkedConversation: (where: string) =>
+			`Envoyé vers ${where}. Cliquez pour ouvrir la conversation.`,
+		stale: "Le fichier a changé entre-temps : la liste a été rechargée.",
+		failed: "La note n'a pas pu être enregistrée.",
+	},
 	tickets: {
 		search: "Rechercher un ticket...",
 		scopeLabel: "Portée des tickets",
@@ -2576,6 +2666,7 @@ export const fr = {
 			workspace: "Espace de travail",
 			projects: "Projets",
 			tickets: "Tickets",
+			notes: "Notes",
 			integrations: "Intégrations",
 			conversations: "Conversations",
 			ai: "Intelligences artificielles",

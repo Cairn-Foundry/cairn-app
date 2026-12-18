@@ -7,7 +7,7 @@
    * Left navigation of the home screen: one entry per HomeSection.
    * Dispatches `select` with the section id.
    */
-  export type HomeSection = 'projects' | 'tickets' | 'integrations' | 'conversations' | 'features' | 'agents' | 'skills' | 'mcp' | 'ports' | 'changelog' | 'settings';
+  export type HomeSection = 'projects' | 'tickets' | 'notes' | 'integrations' | 'conversations' | 'features' | 'agents' | 'skills' | 'mcp' | 'ports' | 'changelog' | 'settings';
 </script>
 
 <script lang="ts">
@@ -18,6 +18,7 @@
   import UpdateCard from '#lib/components/layout/UpdateCard.svelte';
   import { aiEnabled } from '#lib/stores/settings';
   import { attentionCount } from '#lib/stores/agent-status';
+  import { openNoteCount } from '#lib/stores/notes';
   import { channel } from '#lib/stores/channel';
   import { openUrl } from '#lib/services/opener-service';
   import { ISSUES_URL } from '#lib/utils/links';
@@ -39,6 +40,10 @@
   </button>
   <button class="home-nav-item {activeSection === 'tickets'     ? 'active' : ''}" on:click={() => dispatch('select', 'tickets')}>
     <Icon name="ticket" size={15}/> {t('home.sidebar.tickets')}
+  </button>
+  <button class="home-nav-item {activeSection === 'notes'       ? 'active' : ''}" on:click={() => dispatch('select', 'notes')}>
+    <Icon name="edit" size={15}/> {t('home.sidebar.notes')}
+    {#if $openNoteCount}<span class="nav-count">{$openNoteCount}</span>{/if}
   </button>
   {#if $aiEnabled}
   <button class="home-nav-item {activeSection === 'conversations' ? 'active' : ''}" on:click={() => dispatch('select', 'conversations')}>
@@ -98,6 +103,12 @@
     border-radius: 10px;
     padding: 0 7px;
     line-height: 1.6;
+  }
+  .nav-count {
+    margin-left: auto;
+    font-size: 11px;
+    font-family: var(--font-mono);
+    color: var(--fg-3);
   }
   .version {
     padding: 0 8px 6px;

@@ -61,6 +61,7 @@ export type ShortcutId =
 	| "openCommands"
 	| "openEnv"
 	| "openFormatting"
+	| "captureNote"
 	| "goHome"
 	| "reloadEditor"
 	| "reloadProject"

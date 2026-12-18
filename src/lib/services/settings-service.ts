@@ -120,6 +120,8 @@ export interface CairnSettings {
 	integrationsPollSeconds: number;
 	/** Branch name built from a ticket: `{{key}}`, `{{slug}}`, `{{kind}}`. */
 	branchTemplate: string;
+	/** Folder of the notes; empty keeps them in the data directory. */
+	notesDir: string;
 	syntaxThemes: SyntaxTheme[];
 	activeSyntaxThemeId: string;
 	languageServers: LanguageServerSetting[];

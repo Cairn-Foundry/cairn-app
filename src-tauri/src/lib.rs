@@ -123,6 +123,7 @@ pub fn run() {
         .manage(OneshotState::new())
         .manage(TerminalState::new())
         .manage(commands::agent_signals::AgentSignalState::default())
+        .manage(commands::notes::NotesWatchState::default())
         .manage(TestState::new())
         .manage(LspState::new())
         .manage(commands::WatchState::default())
@@ -187,6 +188,19 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             notify_agent,
+            notes_list,
+            notes_add,
+            notes_set_done,
+            notes_remove,
+            notes_ensure_id,
+            notes_links,
+            notes_set_links,
+            notes_watch,
+            notes_update,
+            notes_delete_group,
+            notes_set_group_project,
+            notes_move,
+            notes_set_group_title,
             get_cli_status,
             editor_window_at_cursor,
             editor_drag_start,

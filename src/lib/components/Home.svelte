@@ -27,6 +27,7 @@
   import IntegrationsSection from '#lib/components/home/IntegrationsSection.svelte';
   import TicketsSection from '#lib/components/home/TicketsSection.svelte';
   import ConversationsSection from '#lib/components/home/ConversationsSection.svelte';
+  import NotesSection from '#lib/components/home/NotesSection.svelte';
   import type { SettingsTab } from '#lib/utils/home/settings-registry';
   import { aiEnabled } from '#lib/stores/settings';
 
@@ -39,6 +40,7 @@
     sectionChange: { section: string; settingsTab: string };
     startTicket: { projectId: string; ticket: Ticket };
     openConversation: { projectId: string; instanceId: string; conversationId: string };
+    notesToAgent: { projectId: string; instanceId: string; conversationId: string | null; ticket: string; ids: string[]; text: string };
   }>();
 
   export let openSection: HomeSection | null = null;
@@ -101,6 +103,12 @@
       <TicketsSection
         on:startTicket={(e) => dispatch('startTicket', e.detail)}
         on:goIntegrations={() => showSection('integrations')}
+      />
+
+    {:else if activeSection === 'notes'}
+      <NotesSection
+        on:toAgent={(e) => dispatch('notesToAgent', e.detail)}
+        on:openConversation={(e) => dispatch('openConversation', e.detail)}
       />
 
     {:else if activeSection === 'integrations'}

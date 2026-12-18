@@ -51,6 +51,7 @@ const DEFAULTS: CairnSettings = {
 	aiEnabled: true,
 	integrationsPollSeconds: 10,
 	branchTemplate: DEFAULT_BRANCH_TEMPLATE,
+	notesDir: "",
 	syntaxThemes: [],
 	activeSyntaxThemeId: "",
 	languageServers: [],

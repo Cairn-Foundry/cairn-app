@@ -179,6 +179,9 @@ pub struct CairnSettings {
     pub integrations_poll_seconds: u64,
     #[serde(rename = "branchTemplate", default = "default_branch_template")]
     pub branch_template: String,
+    /// Empty keeps the notes in the data directory.
+    #[serde(rename = "notesDir", default)]
+    pub notes_dir: String,
 }
 
 /// A language server the user brought themselves. Cairn runs it exactly as it
@@ -308,6 +311,7 @@ impl Default for CairnSettings {
             onboarding_seen: false,
             integrations_poll_seconds: default_integrations_poll_seconds(),
             branch_template: default_branch_template(),
+            notes_dir: String::new(),
         }
     }
 }

@@ -13,6 +13,8 @@
   import { activeStep, activeScreen, gitLeftTab, terminalActive, commandsActive, envActive, formattingActive, lastCli, referencesPanelOpen, referencesQuery, showWelcomeTour } from '#lib/stores/ui.js';
   import { activeProject, activeProjectId, lastOpenedProjectId, loadProjects, loadListing, projects, openProjects, openProject, closeProjectTab, openTabOrder, reorderTabs } from '#lib/stores/project';
   import {
+    activeConversationId,
+    conversationScopeKey,
     flushConversationIndexes,
     restoreConversations,
     selectConversation,
@@ -52,6 +54,11 @@
   import { activateInstance } from '#lib/stores/project';
   import { isBaseInstance } from '#lib/stores/instance';
   import { showTool } from '#lib/stores/ui.js';
+  import { requestAgentDraft } from '#lib/stores/agent-draft';
+  import { focusedNoteGroup, initNotes, linkNotes, noteCaptureOpen } from '#lib/stores/notes';
+  import type { NoteLink } from '#lib/services/notes-service';
+  import { activeShortcuts, matchesShortcut } from '#lib/stores/shortcuts';
+  import NoteCaptureModal from '#lib/components/notes/NoteCaptureModal.svelte';
   import { queueIncomingTabs } from '#lib/stores/editor-windows';
   import { closeAllEditorWindows, onTabsReceived, otherWindowsDirty, saveAllOtherWindows } from '#lib/services/editor-window-service';
   import { claimDroppedTabs } from '#lib/utils/files/tab-window-drag';
@@ -344,6 +351,7 @@
     }
 
     mounted = true;
+    void initNotes().catch(() => {});
 
     try {
       unlistenTabsReceived = await onTabsReceived(({ tabs }) => { void receiveTabs(tabs); });
@@ -434,6 +442,62 @@
   }
 
   /** Lands on one conversation of the Agent step, from wherever the app was. */
+  /**
+   * Picked notes leave for the Agent step: into a conversation already there,
+   * or, with none, onto the CLI picker, where the prompt waits for the first
+   * terminal to start. The conversation that picker opens is the one the notes
+   * went to, so it is added to their link once it exists.
+   */
+  async function handleNotesToAgent(detail: {
+    projectId: string; instanceId: string; conversationId: string | null; ticket: string; ids: string[]; text: string;
+  }) {
+    const { projectId, instanceId, conversationId, ticket, ids, text } = detail;
+    await restoreConversations(projectId, instanceId);
+    selectConversation(projectId, instanceId, conversationId);
+    await handleOpenProject(projectId);
+    if ($activeInstance?.id !== instanceId) {
+      await activateInstance(projectId, isBaseInstance(instanceId) ? null : instanceId);
+    }
+    showTool(null);
+    activeStep.set('agent');
+    requestAgentDraft(instanceId, text);
+    if (!conversationId) linkNotesToNextConversation(ids, { projectId, instanceId, conversationId: '', ticket });
+  }
+
+  /** Past this, a conversation opened in that instance is no longer taken for the notes'. */
+  const NOTE_LINK_WAIT_MS = 10 * 60_000;
+
+  function linkNotesToNextConversation(ids: string[], link: NoteLink) {
+    if (ids.length === 0) return;
+    const key = conversationScopeKey(link.projectId, link.instanceId);
+    let done = false;
+    let stop: (() => void) | null = null;
+    const finish = () => { done = true; stop?.(); };
+    const timer = setTimeout(finish, NOTE_LINK_WAIT_MS);
+    stop = activeConversationId.subscribe((map) => {
+      const id = map[key];
+      if (done || !id) return;
+      clearTimeout(timer);
+      finish();
+      void linkNotes(ids, { ...link, conversationId: id }).catch(() => {});
+    });
+    if (done) stop();
+  }
+
+  function handleOpenNoteGroup(file: string) {
+    noteCaptureOpen.set(false);
+    focusedNoteGroup.set(file);
+    homeOpenSection = 'notes';
+    goScreen('home');
+  }
+
+  function handleCaptureKey(e: KeyboardEvent) {
+    if (screen !== 'home' || $noteCaptureOpen) return;
+    if (!matchesShortcut(e, $activeShortcuts.captureNote)) return;
+    e.preventDefault();
+    noteCaptureOpen.set(true);
+  }
+
   async function handleOpenConversation(detail: { projectId: string; instanceId: string; conversationId: string }) {
     // Selected before any Agent view can show the scope: the conversation saved as
     // active there would otherwise be on screen for a moment, and be resumed.
@@ -621,6 +685,12 @@
   />
 {/if}
 
+{#if $noteCaptureOpen}
+  <NoteCaptureModal on:close={() => noteCaptureOpen.set(false)} on:openGroup={(e) => handleOpenNoteGroup(e.detail)}/>
+{/if}
+
+<svelte:window on:keydown={handleCaptureKey}/>
+
 {#if $showWelcomeTour}
   <WelcomeTour on:close={() => { showWelcomeTour.set(false); void settings.save({ onboardingSeen: true }); }}/>
 {/if}
@@ -641,6 +711,7 @@
       on:sectionChange={handleSectionChange}
       on:startTicket={(e) => handleStartTicket(e.detail)}
       on:openConversation={(e) => handleOpenConversation(e.detail)}
+      on:notesToAgent={(e) => handleNotesToAgent(e.detail)}
     />
   </div>
   <div class="screen-wrap" class:screen-hidden={screen !== 'workspace'}>

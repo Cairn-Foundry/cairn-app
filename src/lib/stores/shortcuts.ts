@@ -407,6 +407,12 @@ export const SHORTCUT_DEFS: ShortcutDef[] = [
 		default: { key: "y", mod: true, shift: true, alt: false, ctrl: false },
 	},
 	{
+		id: "captureNote",
+		...d("captureNote"),
+		group: "app",
+		default: { key: "n", mod: true, shift: false, alt: true, ctrl: false },
+	},
+	{
 		id: "goHome",
 		...d("goHome"),
 		group: "app",
