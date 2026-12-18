@@ -13,6 +13,13 @@
 					"en": "The French interface says cherry-pick, the term git and developers use, instead of « picorer ».",
 					"fr": "L'interface en français dit cherry-pick, le terme de git et des développeurs, au lieu de « picorer »."
 				}
+			},
+			{
+				"kind": "fixed",
+				"text": {
+					"en": "The workflow tabs (Files, Tests, Review...) follow the interface language: they kept the language the app had when their order was first saved.",
+					"fr": "Les onglets du workflow (Fichiers, Tests, Revue...) suivent la langue de l'interface : ils gardaient celle de l'application au moment où leur ordre avait été enregistré pour la première fois."
+				}
 			}
 		]
 	},

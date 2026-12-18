@@ -13,6 +13,7 @@
   import Icon from '#lib/components/Icon.svelte';
   import CopyButton from '#lib/components/CopyButton.svelte';
   import { t } from '#lib/i18n';
+  import { workflowTabName } from '#lib/utils/home/workflow-tabs';
   import CairnLogo from '#lib/components/layout/CairnLogo.svelte';
   import FilesView from '#lib/components/files/FilesView.svelte';
   import AgentView from '#lib/components/agent/AgentView.svelte';
@@ -466,7 +467,7 @@
     .slice()
     .sort((a, b) => a.order - b.order)
     .filter(t => t.enabled && ($settings.aiEnabled || t.key !== 'agent'))
-    .map(t => ({ id: t.key, label: t.name, icon: t.icon }));
+    .map(t => ({ id: t.key, label: workflowTabName(t), icon: t.icon }));
 
   const doneSteps = new Set<string>();
 

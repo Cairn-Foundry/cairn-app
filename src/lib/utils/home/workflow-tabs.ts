@@ -52,3 +52,20 @@ export const DEFAULT_WF_TABS: WorkflowTabConfig[] = [
 		order: 5,
 	},
 ];
+
+const TAB_NAMES: Record<string, () => string> = {
+	files: () => t("workflowTabs.files") as string,
+	agent: () => t("workflowTabs.agent") as string,
+	tests: () => t("workflowTabs.tests") as string,
+	git: () => t("workflowTabs.git") as string,
+	cicd: () => t("workflowTabs.cicd") as string,
+	review: () => t("workflowTabs.review") as string,
+};
+
+/**
+ * The name to show for a tab. Settings store the name in the language the tab
+ * was first saved in, so a built-in tab is named from the current locale.
+ */
+export function workflowTabName(tab: WorkflowTabConfig): string {
+	return TAB_NAMES[tab.key]?.() ?? tab.name;
+}
