@@ -842,7 +842,7 @@
     touch-action: none;
   }
   .grip:hover { color: var(--fg-1); }
-  .move-to { flex: none; width: 190px; }
+  .move-to { flex: none; width: 150px; }
   .move-to :global(.select) { width: 100%; }
   .item.picked { background: var(--accent-weak); }
   .item input[type="checkbox"] { margin-top: 3px; flex: none; }
@@ -919,8 +919,8 @@
     box-shadow: 0 12px 32px rgb(0 0 0 / 0.25);
     z-index: 20;
   }
-  .send-head { display: flex; align-items: center; gap: 8px; }
-  .send-count { font-size: 13px; font-weight: 600; color: var(--fg-0); margin-right: 6px; }
+  .send-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .send-count { font-size: 13px; font-weight: 600; color: var(--fg-0); margin-right: 6px; white-space: nowrap; }
   .send-fields { display: grid; grid-template-columns: 1fr 1fr 160px; gap: 10px; }
   .send-field { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: var(--fg-2); min-width: 0; }
   .send-field :global(.select) { width: 100%; }
