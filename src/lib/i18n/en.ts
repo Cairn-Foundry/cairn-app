@@ -2520,8 +2520,32 @@ export const en = {
 		folderPick: "Pick the notes folder",
 		conflicts: (n: number) =>
 			n > 1
-				? `${n} conflict copies left by the sync. Merge them by hand, then delete them.`
-				: "A conflict copy was left by the sync. Merge it by hand, then delete it.",
+				? `${n} conflict copies were left by the sync. Resolve them point by point.`
+				: "A conflict copy was left by the sync. Resolve it point by point.",
+		conflict: {
+			resolve: "Resolve",
+			title: (title: string) => `Conflict on "${title}"`,
+			intro: (device: string) =>
+				`The same group changed on two devices before they synced. The sync kept one version and set aside the copy from device ${device}. Choose what the group keeps; the copy is deleted afterwards.`,
+			same: (n: number) =>
+				n > 1
+					? `${n} points are identical on both sides and stay as they are.`
+					: "1 point is identical on both sides and stays as it is.",
+			current: "Current version",
+			copy: (device: string) => `Copy from ${device}`,
+			onlyCurrent: "Only in the current version",
+			onlyCopy: (device: string) => `Only in the copy from ${device}`,
+			changed: "Written differently on each side",
+			keep: "Keep",
+			both: "Both",
+			allBoth: "Keep everything",
+			allCurrent: "Keep the current version",
+			allCopy: "Take the copy",
+			noDiff:
+				"Both versions have the same points: the copy can simply be deleted.",
+			apply: "Merge",
+			applyEmpty: "Delete the copy",
+		},
 		groupLabel: "Group",
 		newGroup: "New group",
 		groupTitlePlaceholder: "Daily, Architecture review, Client demo...",

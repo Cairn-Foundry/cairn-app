@@ -201,6 +201,8 @@ pub fn run() {
             notes_set_group_project,
             notes_move,
             notes_set_group_title,
+            notes_conflict,
+            notes_resolve_conflict,
             get_cli_status,
             editor_window_at_cursor,
             editor_drag_start,

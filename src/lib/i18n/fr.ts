@@ -2560,8 +2560,32 @@ export const fr = {
 		folderPick: "Choisir le dossier des notes",
 		conflicts: (n: number) =>
 			n > 1
-				? `${n} copies en conflit laissées par la synchronisation. Fusionnez-les à la main, puis supprimez-les.`
-				: "Une copie en conflit a été laissée par la synchronisation. Fusionnez-la à la main, puis supprimez-la.",
+				? `${n} copies en conflit ont été laissées par la synchronisation. Résolvez-les point par point.`
+				: "Une copie en conflit a été laissée par la synchronisation. Résolvez-la point par point.",
+		conflict: {
+			resolve: "Résoudre",
+			title: (title: string) => `Conflit sur « ${title} »`,
+			intro: (device: string) =>
+				`Le même groupe a changé sur deux appareils avant leur synchronisation. La synchronisation a gardé une version et mis de côté la copie de l'appareil ${device}. Choisissez ce que le groupe garde ; la copie est supprimée ensuite.`,
+			same: (n: number) =>
+				n > 1
+					? `${n} points sont identiques des deux côtés et restent tels quels.`
+					: "1 point est identique des deux côtés et reste tel quel.",
+			current: "Version actuelle",
+			copy: (device: string) => `Copie de ${device}`,
+			onlyCurrent: "Seulement dans la version actuelle",
+			onlyCopy: (device: string) => `Seulement dans la copie de ${device}`,
+			changed: "Écrit différemment des deux côtés",
+			keep: "Garder",
+			both: "Les deux",
+			allBoth: "Tout garder",
+			allCurrent: "Garder la version actuelle",
+			allCopy: "Prendre la copie",
+			noDiff:
+				"Les deux versions ont les mêmes points : la copie peut simplement être supprimée.",
+			apply: "Fusionner",
+			applyEmpty: "Supprimer la copie",
+		},
 		groupLabel: "Groupe",
 		newGroup: "Nouveau groupe",
 		groupTitlePlaceholder: "Daily, Point archi, Démo client...",

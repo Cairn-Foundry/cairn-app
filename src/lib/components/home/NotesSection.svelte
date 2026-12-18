@@ -18,6 +18,7 @@
   import SearchInput from '#lib/components/SearchInput.svelte';
   import Select from '#lib/components/Select.svelte';
   import NoteCaptureForm from '#lib/components/notes/NoteCaptureForm.svelte';
+  import NoteConflictModal from '#lib/components/notes/NoteConflictModal.svelte';
   import { t } from '#lib/i18n';
   import type { NoteGroup, NoteItem } from '#lib/services/notes-service';
   import {
@@ -67,6 +68,7 @@
   }>();
 
   const say = t as (key: string) => (arg: string | number) => string;
+  let resolvingConflict = '';
 
   let showDone = false;
   let query = '';
@@ -437,7 +439,12 @@
       <Icon name="alert" size={14}/>
       <div>
         <div>{say('notes.conflicts')(listing.conflicts.length)}</div>
-        {#each listing.conflicts as name (name)}<code class="selectable">{name}</code>{/each}
+        {#each listing.conflicts as name (name)}
+          <div class="conflict-row">
+            <code class="selectable">{name}</code>
+            <button class="btn ghost small" on:click={() => (resolvingConflict = name)}>{t('notes.conflict.resolve')}</button>
+          </div>
+        {/each}
       </div>
     </div>
   {/if}
@@ -731,6 +738,10 @@
   </ConfirmModal>
 {/if}
 
+{#if resolvingConflict}
+  <NoteConflictModal name={resolvingConflict} on:close={() => (resolvingConflict = '')}/>
+{/if}
+
 <style>
   .notes { display: flex; flex-direction: column; gap: 16px; max-width: 900px; padding-bottom: 200px; }
   .folder {
@@ -751,6 +762,7 @@
     color: var(--fg-1);
   }
   .folder .btn, .btn.small { flex: none; padding: 3px 8px; font-size: 12px; }
+  .conflict-row { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
   .banner {
     display: flex;
     gap: 8px;

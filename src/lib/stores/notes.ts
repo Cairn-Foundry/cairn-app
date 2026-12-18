@@ -19,6 +19,7 @@ import {
 	type NotesListing,
 	onNotesChanged,
 	removeNote,
+	resolveNoteConflict,
 	saveNoteLinks,
 	setNoteDone,
 	setNoteGroupProject,
@@ -154,6 +155,14 @@ export function moveNotesTo(refs: NoteRef[], toFile: string) {
 			if (fresh) await moveNote(group.file, fresh, toFile, null);
 		}
 	});
+}
+
+export function resolveConflict(
+	conflict: string,
+	expected: string,
+	blocks: string[][],
+) {
+	return guarded(() => resolveNoteConflict(conflict, expected, blocks));
 }
 
 export function deleteGroup(group: NoteGroup) {

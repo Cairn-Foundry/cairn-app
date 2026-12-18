@@ -929,6 +929,24 @@ function editNoteLine(
 	else note.lines[line] = next;
 }
 
+const noteConflicts = new Set(
+	isEmpty ? [] : ["2026-12-17-daily.sync-conflict-20261218-235600-KURLALI.md"],
+);
+
+function previewItem(text: string, extra: Record<string, unknown> = {}) {
+	return {
+		line: 0,
+		raw: `- [ ] ${text}`,
+		id: null,
+		text,
+		detail: "",
+		source: text,
+		done: false,
+		tags: [],
+		...extra,
+	};
+}
+
 const noteOverrides: Record<
 	string,
 	(args: Record<string, unknown>) => unknown
@@ -939,7 +957,7 @@ const noteOverrides: Record<
 		groups: [...noteFiles.keys()]
 			.map(parseNoteFile)
 			.sort((x, y) => (y?.date ?? "").localeCompare(x?.date ?? "")),
-		conflicts: [],
+		conflicts: [...noteConflicts],
 	}),
 	notes_links: () => noteLinks,
 	notes_set_links: (a) => {
@@ -1023,6 +1041,60 @@ const noteOverrides: Record<
 					? beforeLine - block.length
 					: beforeLine;
 		to.lines.splice(at, 0, ...block);
+	},
+	notes_conflict: (a) => ({
+		file: "2026-12-17-daily.md",
+		conflict: a.conflict,
+		device: "KURLALI",
+		title: "Daily",
+		content: "",
+		entries: [
+			{
+				kind: "same",
+				mine: previewItem("Reprioritise the watcher fix before the demo"),
+				theirs: null,
+				mineLines: ["- [ ] Reprioritise the watcher fix before the demo"],
+				theirsLines: [],
+			},
+			{
+				kind: "changed",
+				mine: previewItem(
+					"Decision: drop the compact mode of the project list",
+				),
+				theirs: previewItem(
+					"Decision: keep the compact mode, but off by default",
+					{ detail: "Paul uses it on his laptop" },
+				),
+				mineLines: [
+					"- [ ] Decision: drop the compact mode of the project list",
+				],
+				theirsLines: [
+					"- [ ] Decision: keep the compact mode, but off by default",
+					"  Paul uses it on his laptop",
+				],
+			},
+			{
+				kind: "mine",
+				mine: previewItem("Answer the question about the release date", {
+					done: true,
+				}),
+				theirs: null,
+				mineLines: ["- [x] Answer the question about the release date"],
+				theirsLines: [],
+			},
+			{
+				kind: "theirs",
+				mine: null,
+				theirs: previewItem("Ask Ada about the review guide", {
+					tags: ["review"],
+				}),
+				mineLines: [],
+				theirsLines: ["- [ ] Ask Ada about the review guide #review"],
+			},
+		],
+	}),
+	notes_resolve_conflict: (a) => {
+		noteConflicts.delete(a.conflict as string);
 	},
 	notes_delete_group: (a) => {
 		noteFiles.delete(a.file as string);

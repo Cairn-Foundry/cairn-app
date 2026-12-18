@@ -147,3 +147,33 @@ export function watchNotes(): Promise<string> {
 export function onNotesChanged(handler: () => void): Promise<UnlistenFn> {
 	return listen("notes-changed", () => handler());
 }
+
+export interface ConflictEntry {
+	kind: "same" | "mine" | "theirs" | "changed";
+	mine: NoteItem | null;
+	theirs: NoteItem | null;
+	mineLines: string[];
+	theirsLines: string[];
+}
+
+export interface NoteConflict {
+	file: string;
+	conflict: string;
+	device: string;
+	title: string;
+	content: string;
+	entries: ConflictEntry[];
+}
+
+export function readNoteConflict(conflict: string): Promise<NoteConflict> {
+	return invoke<NoteConflict>("notes_conflict", { conflict });
+}
+
+/** Writes `blocks`, the kept points in order, into the group and deletes the copy. */
+export function resolveNoteConflict(
+	conflict: string,
+	expected: string,
+	blocks: string[][],
+): Promise<void> {
+	return invoke("notes_resolve_conflict", { conflict, expected, blocks });
+}

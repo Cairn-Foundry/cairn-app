@@ -674,6 +674,165 @@ pub async fn notes_watch(app: tauri::AppHandle) -> Result<String, String> {
     Ok(dir.to_string_lossy().into_owned())
 }
 
+/// One point of a sync conflict, as both versions have it.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ConflictEntry {
+    /// `same` (identical on both sides), `mine` or `theirs` (only on that
+    /// side), `changed` (the same point, written differently).
+    pub kind: &'static str,
+    pub mine: Option<NoteItem>,
+    pub theirs: Option<NoteItem>,
+    /// The point's lines, its detail included: what a resolution writes back.
+    pub mine_lines: Vec<String>,
+    pub theirs_lines: Vec<String>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteConflict {
+    pub file: String,
+    pub conflict: String,
+    /// Short id of the device whose change Syncthing set aside.
+    pub device: String,
+    pub title: String,
+    /// The group as it stands, handed back to refuse a resolution made on a stale view.
+    pub content: String,
+    pub entries: Vec<ConflictEntry>,
+}
+
+/// `daily.sync-conflict-20261218-235600-KURLALI.md` → (`daily.md`, `KURLALI`).
+fn conflict_parts(conflict: &str) -> Option<(String, String)> {
+    let (stem, rest) = conflict.split_once(CONFLICT_MARK)?;
+    let device = rest.strip_suffix(".md")?.rsplit('-').next()?.to_string();
+    Some((format!("{stem}.md"), device))
+}
+
+fn item_blocks(content: &str) -> Vec<(NoteItem, Vec<String>)> {
+    let lines: Vec<String> = content.lines().map(str::to_string).collect();
+    parse_note("x.md", content, 0).items.into_iter().map(|item| {
+        let block = lines[item.line..block_end(&lines, item.line)].to_vec();
+        (item, block)
+    }).collect()
+}
+
+/// Lines out of the longest common subsequence of `a` and `b`, as index pairs.
+fn common_blocks(a: &[Vec<String>], b: &[Vec<String>]) -> Vec<(usize, usize)> {
+    let (n, m) = (a.len(), b.len());
+    let mut len = vec![vec![0usize; m + 1]; n + 1];
+    for i in (0..n).rev() {
+        for j in (0..m).rev() {
+            len[i][j] = if a[i] == b[j] { len[i + 1][j + 1] + 1 } else { len[i + 1][j].max(len[i][j + 1]) };
+        }
+    }
+    let (mut i, mut j, mut pairs) = (0, 0, Vec::new());
+    while i < n && j < m {
+        if a[i] == b[j] { pairs.push((i, j)); i += 1; j += 1; }
+        else if len[i + 1][j] >= len[i][j + 1] { i += 1; }
+        else { j += 1; }
+    }
+    pairs
+}
+
+/// Lines the two versions up point by point. Between two points both share,
+/// what differs is paired as the same point rewritten - by id first, then by
+/// position - and what is left over exists on one side only.
+pub fn diff_conflict(mine: &str, theirs: &str) -> Vec<ConflictEntry> {
+    let a = item_blocks(mine);
+    let b = item_blocks(theirs);
+    let ka: Vec<Vec<String>> = a.iter().map(|(_, l)| l.clone()).collect();
+    let kb: Vec<Vec<String>> = b.iter().map(|(_, l)| l.clone()).collect();
+    let mut anchors = common_blocks(&ka, &kb);
+    anchors.push((a.len(), b.len()));
+    let entry = |kind, x: Option<&(NoteItem, Vec<String>)>, y: Option<&(NoteItem, Vec<String>)>| ConflictEntry {
+        kind,
+        mine: x.map(|(i, _)| i.clone()),
+        theirs: y.map(|(i, _)| i.clone()),
+        mine_lines: x.map(|(_, l)| l.clone()).unwrap_or_default(),
+        theirs_lines: y.map(|(_, l)| l.clone()).unwrap_or_default(),
+    };
+    let (mut i, mut j, mut out) = (0, 0, Vec::new());
+    for (ai, bj) in anchors {
+        let mut left: Vec<usize> = (j..bj).collect();
+        let mut leftover_mine = Vec::new();
+        for x in i..ai {
+            let by_id = a[x].0.id.as_ref().and_then(|id| left.iter().position(|&y| b[y].0.id.as_ref() == Some(id)));
+            match by_id {
+                Some(k) => out.push(entry("changed", Some(&a[x]), Some(&b[left.remove(k)]))),
+                None => leftover_mine.push(x),
+            }
+        }
+        for x in leftover_mine {
+            let without_id: Option<usize> = left.iter().position(|&y| b[y].0.id.is_none() || a[x].0.id.is_none());
+            match without_id {
+                Some(k) => out.push(entry("changed", Some(&a[x]), Some(&b[left.remove(k)]))),
+                None => out.push(entry("mine", Some(&a[x]), None)),
+            }
+        }
+        for y in left { out.push(entry("theirs", None, Some(&b[y]))); }
+        if ai < a.len() { out.push(entry("same", Some(&a[ai]), Some(&b[bj]))); }
+        i = ai + 1;
+        j = bj + 1;
+    }
+    out
+}
+
+fn conflict_paths(dir: &Path, conflict: &str) -> Result<(PathBuf, PathBuf, String, String), String> {
+    let (file, device) = conflict_parts(conflict).ok_or_else(|| format!("not a conflict copy: {conflict}"))?;
+    Ok((note_path(dir, &file)?, note_path(dir, conflict)?, file, device))
+}
+
+pub fn read_conflict(dir: &Path, conflict: &str) -> Result<NoteConflict, String> {
+    let (path, copy, file, device) = conflict_paths(dir, conflict)?;
+    let content = std::fs::read_to_string(&path).unwrap_or_default();
+    let theirs = std::fs::read_to_string(&copy).map_err(|e| e.to_string())?;
+    let title = parse_note(&file, if content.is_empty() { &theirs } else { &content }, 0).title;
+    let entries = diff_conflict(&content, &theirs);
+    Ok(NoteConflict { file, conflict: conflict.to_string(), device, title, content, entries })
+}
+
+/// Writes the points kept, in order, where the group's points stood (the rest
+/// of the file is left as it is), then deletes the conflict copy.
+pub fn resolve_conflict(dir: &Path, conflict: &str, expected: &str, blocks: &[Vec<String>]) -> Result<(), String> {
+    let (path, copy, _, _) = conflict_paths(dir, conflict)?;
+    let current = std::fs::read_to_string(&path).unwrap_or_default();
+    if current != expected { return Err("stale".into()); }
+    let base = if current.is_empty() { std::fs::read_to_string(&copy).map_err(|e| e.to_string())? } else { current };
+    let eol = line_ending(&base).to_string();
+    let trailing = base.ends_with('\n');
+    let lines: Vec<String> = base.lines().map(str::to_string).collect();
+    let items = parse_note("x.md", &base, 0).items;
+    let mut kept = Vec::new();
+    let mut at = None;
+    let mut skip_to = 0;
+    for (i, line) in lines.iter().enumerate() {
+        if i < skip_to { continue; }
+        if let Some(item) = items.iter().find(|it| it.line == i) {
+            at.get_or_insert(kept.len());
+            skip_to = block_end(&lines, item.line);
+            continue;
+        }
+        kept.push(line.clone());
+    }
+    let at = match at {
+        Some(at) => at,
+        None => insert_at(&kept, None)?,
+    };
+    kept.splice(at..at, blocks.iter().flatten().cloned());
+    write_atomic(&path, &join_lines(&kept, &eol, trailing))?;
+    std::fs::remove_file(copy).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn notes_conflict(conflict: String) -> Result<NoteConflict, String> {
+    read_conflict(&notes_dir()?, &conflict)
+}
+
+#[tauri::command]
+pub async fn notes_resolve_conflict(conflict: String, expected: String, blocks: Vec<Vec<String>>) -> Result<(), String> {
+    resolve_conflict(&notes_dir()?, &conflict, &expected, &blocks)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -857,6 +1016,58 @@ mod tests {
             let content = set_frontmatter_key("---\ntitle: Old\n---\n- a\n", "title", &yaml_text(title));
             assert_eq!(parse_note("g.md", &content, 0).title, title.replace('"', "'"), "{content}");
         }
+    }
+
+    #[test]
+    fn a_conflict_is_lined_up_point_by_point() {
+        let mine = "---\ntitle: A\n---\n- [ ] one\n- [ ] two ^k1\n- [ ] test 3\n- [ ] mine only ^k9\n";
+        let theirs = "---\ntitle: A\n---\n- [ ] one\n- [x] two, ticked ^k1\n  with a detail\n- [ ] test 2\n";
+        let kinds: Vec<(&str, String, String)> = diff_conflict(mine, theirs).into_iter()
+            .map(|e| (e.kind, e.mine_lines.join("|"), e.theirs_lines.join("|"))).collect();
+        assert_eq!(kinds, vec![
+            ("same", "- [ ] one".into(), "- [ ] one".into()),
+            ("changed", "- [ ] two ^k1".into(), "- [x] two, ticked ^k1|  with a detail".into()),
+            ("changed", "- [ ] test 3".into(), "- [ ] test 2".into()),
+            ("mine", "- [ ] mine only ^k9".into(), String::new()),
+        ]);
+    }
+
+    #[test]
+    fn a_resolution_writes_the_kept_points_and_drops_the_copy() {
+        let dir = temp_dir("resolve");
+        let mine = "---\ntitle: A\n---\n\n- [ ] one\n- [ ] test 3\n\nclosing prose\n";
+        std::fs::write(dir.join("a.md"), mine).unwrap();
+        let copy = "a.sync-conflict-20261218-235600-KURLALI.md";
+        std::fs::write(dir.join(copy), "---\ntitle: A\n---\n\n- [ ] one\n- [ ] test 2\n").unwrap();
+
+        let conflict = read_conflict(&dir, copy).unwrap();
+        assert_eq!((conflict.file.as_str(), conflict.device.as_str()), ("a.md", "KURLALI"));
+        assert_eq!(resolve_conflict(&dir, copy, "old", &[]), Err("stale".into()));
+
+        let blocks: Vec<Vec<String>> = conflict.entries.iter()
+            .flat_map(|e| [e.mine_lines.clone(), e.theirs_lines.clone()])
+            .filter(|l| !l.is_empty()).collect::<Vec<_>>();
+        let mut unique = blocks.clone();
+        unique.dedup();
+        resolve_conflict(&dir, copy, &conflict.content, &unique).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(dir.join("a.md")).unwrap(),
+            "---\ntitle: A\n---\n\n- [ ] one\n- [ ] test 3\n- [ ] test 2\n\nclosing prose\n",
+        );
+        assert!(!dir.join(copy).exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_conflict_on_a_deleted_group_restores_it_from_the_copy() {
+        let dir = temp_dir("resolve-gone");
+        let copy = "b.sync-conflict-20261218-235600-KURLALI.md";
+        std::fs::write(dir.join(copy), "---\ntitle: B\n---\n- [ ] kept\n").unwrap();
+        let conflict = read_conflict(&dir, copy).unwrap();
+        assert_eq!(conflict.title, "B");
+        resolve_conflict(&dir, copy, "", &[conflict.entries[0].theirs_lines.clone()]).unwrap();
+        assert_eq!(std::fs::read_to_string(dir.join("b.md")).unwrap(), "---\ntitle: B\n---\n- [ ] kept\n");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
