@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Benjamin Bonneton and the Cairn Foundry contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_WF_TABS } from "./workflow-tabs";
 
 describe("DEFAULT_WF_TABS", () => {
@@ -50,5 +50,21 @@ describe("DEFAULT_WF_TABS", () => {
 
 	it("opens on files, which is the step a project lands on", () => {
 		expect(DEFAULT_WF_TABS.find((t) => t.order === 0)?.key).toBe("files");
+	});
+});
+
+describe("workflowTabName", () => {
+	it("names a tab in the current language, whatever name was saved", async () => {
+		localStorage.setItem("cairn:locale", "fr");
+		vi.resetModules();
+		try {
+			const { workflowTabName } = await import("./workflow-tabs");
+			expect(workflowTabName({ ...DEFAULT_WF_TABS[0], name: "Files" })).toBe(
+				"Fichiers",
+			);
+		} finally {
+			localStorage.removeItem("cairn:locale");
+			vi.resetModules();
+		}
 	});
 });

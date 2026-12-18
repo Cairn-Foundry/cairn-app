@@ -13,7 +13,7 @@
   import { t } from '#lib/i18n';
   import { settings } from '#lib/stores/settings';
   import type { WorkflowTabConfig } from '#lib/services/settings-service';
-  import { DEFAULT_WF_TABS } from "#lib/utils/home/workflow-tabs";
+  import { DEFAULT_WF_TABS, workflowTabName } from "#lib/utils/home/workflow-tabs";
   import { computeTabInsertIndex } from "#lib/utils/files/files-tab-drag";
 
   $: wfTabs = ($settings.workflowTabs ?? DEFAULT_WF_TABS).slice().sort((a, b) => a.order - b.order);
@@ -98,9 +98,9 @@
       >
         <span class="wf-drag-handle" aria-hidden="true">⠿</span>
         <div class="settings-row-info">
-          <span class="settings-row-label">{tab.name}</span>
+          <span class="settings-row-label">{workflowTabName(tab)}</span>
         </div>
-        <label class="settings-toggle" aria-label={(t('settings.project.showTab') as (name: string) => string)(tab.name)}>
+        <label class="settings-toggle" aria-label={(t('settings.project.showTab') as (name: string) => string)(workflowTabName(tab))}>
           <input
             type="checkbox"
             checked={tab.enabled}
