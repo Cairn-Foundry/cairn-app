@@ -1910,6 +1910,16 @@ export const en = {
 		graphNoResults: "No results match your search.",
 		graphLoadFailed: "The next commits could not be loaded.",
 		graphLoadRetry: "Retry",
+		graphBranches: {
+			title: "Branches shown in the graph",
+			hiddenCount: (n: number) => `${n} hidden`,
+			search: "Filter branches...",
+			showAll: "Show all",
+			local: "Local",
+			remote: "Remote",
+			alwaysShown: "Checked out: always shown",
+			empty: "No branch",
+		},
 		branchList: {
 			create: "Create branch",
 			createFrom: "Create from",

@@ -1938,6 +1938,16 @@ export const fr = {
 		graphNoResults: "Aucun résultat ne correspond à votre recherche.",
 		graphLoadFailed: "Les commits suivants n'ont pas pu être chargés.",
 		graphLoadRetry: "Réessayer",
+		graphBranches: {
+			title: "Branches affichées dans le graphe",
+			hiddenCount: (n: number) => `${n} masquée${n > 1 ? "s" : ""}`,
+			search: "Filtrer les branches...",
+			showAll: "Tout afficher",
+			local: "Locales",
+			remote: "Distantes",
+			alwaysShown: "Branche checkout : toujours affichée",
+			empty: "Aucune branche",
+		},
 		branchList: {
 			create: "Créer une branche",
 			createFrom: "Créer depuis",

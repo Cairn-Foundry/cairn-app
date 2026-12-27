@@ -36,6 +36,9 @@ pub struct ProjectUiState {
     pub git_log_search: String,
     #[serde(rename = "gitStagedSearch", default)]
     pub git_staged_search: String,
+    /// Full ref names the user took out of the commit graph; every branch shows by default.
+    #[serde(rename = "gitGraphHiddenRefs", default)]
+    pub git_graph_hidden_refs: Vec<String>,
     #[serde(rename = "referencesPanelOpen", default)]
     pub references_panel_open: bool,
     #[serde(rename = "referencesQuery", default)]
@@ -55,6 +58,7 @@ impl Default for ProjectUiState {
             git_changes_search: String::new(),
             git_log_search: String::new(),
             git_staged_search: String::new(),
+            git_graph_hidden_refs: Vec::new(),
             references_panel_open: false,
             references_query: String::new(),
         }
@@ -164,6 +168,7 @@ mod tests {
         assert!(!state.references_panel_open);
         assert_eq!(state.last_cli, "");
         assert_eq!(state.git_left_tab, default_git_left_tab());
+        assert!(state.git_graph_hidden_refs.is_empty());
     }
 
     #[test]
@@ -183,6 +188,7 @@ mod tests {
             terminal_active: true,
             last_cli: "claude-code".to_string(),
             references_query: r#"{"symbol":"foo"}"#.to_string(),
+            git_graph_hidden_refs: vec!["refs/remotes/origin/old".to_string()],
             ..Default::default()
         };
 
@@ -194,6 +200,7 @@ mod tests {
         assert!(back.terminal_active);
         assert_eq!(back.last_cli, "claude-code");
         assert_eq!(back.references_query, r#"{"symbol":"foo"}"#);
+        assert_eq!(back.git_graph_hidden_refs, vec!["refs/remotes/origin/old".to_string()]);
     }
 
     #[test]

@@ -815,13 +815,18 @@ export type GitGraphCommit = {
 	refs: string[];
 };
 
-/** A page of history across every branch, unlike getLog which follows HEAD. */
+/**
+ * A page of history across every branch, unlike getLog which follows HEAD.
+ * `hiddenRefs` are the full ref names (`refs/heads/x`, `refs/remotes/origin/x`)
+ * the user took out of the graph.
+ */
 export async function getGraph(
 	worktreePath: string,
 	limit = 200,
 	offset = 0,
+	hiddenRefs: string[] = [],
 ): Promise<GitGraphCommit[]> {
-	return invoke("git_graph", { worktreePath, limit, offset });
+	return invoke("git_graph", { worktreePath, limit, offset, hiddenRefs });
 }
 
 /** Every stash as a graph commit, its only parent the commit it was taken on. */

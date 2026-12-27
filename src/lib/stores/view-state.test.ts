@@ -76,6 +76,20 @@ describe("view state", () => {
 		).toBe(1);
 	});
 
+	it("compares the hidden graph branches item by item", () => {
+		updateProjectViewState({ gitGraphHiddenRefs: ["refs/heads/a"] });
+		expect(
+			countNotifications(() =>
+				updateProjectViewState({ gitGraphHiddenRefs: ["refs/heads/a"] }),
+			),
+		).toBe(0);
+		expect(
+			countNotifications(() =>
+				updateProjectViewState({ gitGraphHiddenRefs: ["refs/heads/b"] }),
+			),
+		).toBe(1);
+	});
+
 	it("patches nothing when no project is active", () => {
 		activeProjectId.set(null);
 		expect(

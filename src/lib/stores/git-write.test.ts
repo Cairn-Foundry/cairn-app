@@ -184,6 +184,7 @@ import {
 } from "./git";
 import { activeInstance, loadInstances } from "./instance";
 import { activeProjectId, projects } from "./project";
+import { updateProjectViewState } from "./view-state";
 
 const WORKTREE = "/worktrees/p1/i1";
 
@@ -431,11 +432,22 @@ describe("keeping the graph in step with the writes", () => {
 		service.getGraph.mockClear();
 	}
 
+	it("leaves out the branches hidden in the project's graph", async () => {
+		updateProjectViewState({ gitGraphHiddenRefs: ["refs/remotes/origin/old"] });
+		await graphLoaded(["a"]);
+		service.getGraph.mockResolvedValue([graphRow("a")]);
+		await pushBranch();
+		expect(service.getGraph).toHaveBeenCalledWith(WORKTREE, 20, 0, [
+			"refs/remotes/origin/old",
+		]);
+		updateProjectViewState({ gitGraphHiddenRefs: [] });
+	});
+
 	it("reloads the graph after a push, so the remote ref moves with it", async () => {
 		await graphLoaded(["a"]);
 		service.getGraph.mockResolvedValue([graphRow("b"), graphRow("a")]);
 		await pushBranch();
-		expect(service.getGraph).toHaveBeenCalledWith(WORKTREE, 20, 0);
+		expect(service.getGraph).toHaveBeenCalledWith(WORKTREE, 20, 0, []);
 		expect(get(git).graph.map((c) => c.hash)).toEqual(["b", "a"]);
 	});
 
@@ -448,7 +460,7 @@ describe("keeping the graph in step with the writes", () => {
 		]) {
 			await graphLoaded(["a"]);
 			await op();
-			expect(service.getGraph).toHaveBeenCalledWith(WORKTREE, 20, 0);
+			expect(service.getGraph).toHaveBeenCalledWith(WORKTREE, 20, 0, []);
 		}
 	});
 
@@ -481,7 +493,7 @@ describe("keeping the graph in step with the writes", () => {
 			operationState: null,
 		});
 		await refreshStatus(true);
-		expect(service.getGraph).toHaveBeenCalledWith(WORKTREE, 20, 0);
+		expect(service.getGraph).toHaveBeenCalledWith(WORKTREE, 20, 0, []);
 	});
 
 	/** Nothing moved, so the poll answers with nothing and asks for nothing. */
@@ -518,7 +530,7 @@ describe("keeping the graph in step with the writes", () => {
 		service.getGraph.mockClear();
 		service.getGraph.mockResolvedValue([]);
 		await pushBranch();
-		expect(service.getGraph).toHaveBeenCalledWith(WORKTREE, 40, 0);
+		expect(service.getGraph).toHaveBeenCalledWith(WORKTREE, 40, 0, []);
 	});
 });
 
@@ -1047,7 +1059,7 @@ describe("the graph reads", () => {
 		resolvePage([]);
 		await first;
 		expect(service.getGraph).toHaveBeenCalledTimes(1);
-		expect(service.getGraph).toHaveBeenCalledWith(WORKTREE, 20, 20);
+		expect(service.getGraph).toHaveBeenCalledWith(WORKTREE, 20, 20, []);
 	});
 
 	it("loads the whole graph in one request and stops the scroll", async () => {
@@ -1055,7 +1067,7 @@ describe("the graph reads", () => {
 		service.getGraph.mockResolvedValue([graphRow("a"), graphRow("b")]);
 		service.getGraphStashes.mockResolvedValue([stash]);
 		await loadAllGraph();
-		expect(service.getGraph).toHaveBeenCalledWith(WORKTREE, 1_000_000, 0);
+		expect(service.getGraph).toHaveBeenCalledWith(WORKTREE, 1_000_000, 0, []);
 		expect(get(git).graph.map((c) => c.hash)).toEqual(["a", "b"]);
 		expect(get(git).graphStashes).toEqual([stash]);
 		expect(get(git).graphHasMore).toBe(false);
@@ -2190,7 +2202,7 @@ describe("the graph of a project with no active instance", () => {
 
 	it("reads the first page from the project path", async () => {
 		await refreshGraph();
-		expect(service.getGraph).toHaveBeenCalledWith("/repos/pz", 20, 0);
+		expect(service.getGraph).toHaveBeenCalledWith("/repos/pz", 20, 0, []);
 		expect(get(git).graph).toHaveLength(20);
 	});
 
@@ -2198,21 +2210,26 @@ describe("the graph of a project with no active instance", () => {
 		await refreshGraph();
 		service.getGraph.mockResolvedValue(page("b"));
 		await loadMoreGraph();
-		expect(service.getGraph).toHaveBeenLastCalledWith("/repos/pz", 20, 20);
+		expect(service.getGraph).toHaveBeenLastCalledWith("/repos/pz", 20, 20, []);
 		expect(get(git).graph).toHaveLength(40);
 		expect(get(git).graphPaging).toBe("idle");
 	});
 
 	it("loads everything from the project path", async () => {
 		await loadAllGraph();
-		expect(service.getGraph).toHaveBeenCalledWith("/repos/pz", 1_000_000, 0);
+		expect(service.getGraph).toHaveBeenCalledWith(
+			"/repos/pz",
+			1_000_000,
+			0,
+			[],
+		);
 	});
 
 	it("keeps the graph in step once it was read", async () => {
 		await refreshGraph();
 		service.getGraph.mockClear();
 		await syncGraph();
-		expect(service.getGraph).toHaveBeenCalledWith("/repos/pz", 20, 0);
+		expect(service.getGraph).toHaveBeenCalledWith("/repos/pz", 20, 0, []);
 	});
 });
 
@@ -2245,7 +2262,7 @@ describe("graph paging", () => {
 		await loadAllGraph();
 		service.getGraph.mockClear();
 		await pushBranch();
-		expect(service.getGraph).toHaveBeenCalledWith(WORKTREE, 20, 0);
+		expect(service.getGraph).toHaveBeenCalledWith(WORKTREE, 20, 0, []);
 	});
 
 	it("arms the scroll when a sync fills a graph that was empty", async () => {
@@ -2366,7 +2383,7 @@ describe("the writes reread what they changed", () => {
 				expect(service.getLog).toHaveBeenCalledWith(WORKTREE, 50, 0);
 			}
 			if (rereads.includes("graph")) {
-				expect(service.getGraph).toHaveBeenCalledWith(WORKTREE, 20, 0);
+				expect(service.getGraph).toHaveBeenCalledWith(WORKTREE, 20, 0, []);
 			}
 			if (rereads.includes("branches")) {
 				expect(branchLists).toHaveBeenCalledWith(WORKTREE);
@@ -2518,7 +2535,7 @@ describe("the worktree cache", () => {
 		activateInstance("ga");
 		service.getGraph.mockClear();
 		await syncGraph();
-		expect(service.getGraph).toHaveBeenCalledWith(worktreeOf("ga"), 20, 0);
+		expect(service.getGraph).toHaveBeenCalledWith(worktreeOf("ga"), 20, 0, []);
 		activateInstance("gb");
 		service.getGraph.mockClear();
 		await syncGraph();

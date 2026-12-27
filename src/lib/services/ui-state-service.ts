@@ -23,6 +23,8 @@ export interface ProjectUiState {
 	gitChangesSearch: string;
 	gitLogSearch: string;
 	gitStagedSearch: string;
+	/** Full ref names taken out of the commit graph; every branch shows by default. */
+	gitGraphHiddenRefs: string[];
 	referencesPanelOpen: boolean;
 	referencesQuery: string;
 }

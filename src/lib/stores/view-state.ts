@@ -37,6 +37,7 @@ const DEFAULT: ProjectUiState = {
 	gitChangesSearch: "",
 	gitLogSearch: "",
 	gitStagedSearch: "",
+	gitGraphHiddenRefs: [],
 	referencesPanelOpen: false,
 	referencesQuery: "",
 };
@@ -49,9 +50,15 @@ export const viewStates = { subscribe: _states.subscribe };
 
 const KEYS = Object.keys(DEFAULT) as (keyof ProjectUiState)[];
 
-/** Field-by-field comparison; every value is a scalar, so `===` is enough. */
+/** Field-by-field comparison; the only list is compared item by item. */
 function isSameState(a: ProjectUiState, b: ProjectUiState): boolean {
-	return KEYS.every((k) => a[k] === b[k]);
+	return KEYS.every((k) => {
+		const x = a[k];
+		const y = b[k];
+		return Array.isArray(x) && Array.isArray(y)
+			? x.length === y.length && x.every((v, i) => v === y[i])
+			: x === y;
+	});
 }
 
 /**
@@ -120,12 +127,15 @@ export function applyProjectState(id: string): void {
 	);
 }
 
-/** Patches the fields no ui store owns (the git search boxes) on the active project. */
+/** Patches the fields no ui store owns (the git search boxes, the graph's hidden branches) on the active project. */
 export function updateProjectViewState(
 	patch: Partial<
 		Pick<
 			ProjectUiState,
-			"gitChangesSearch" | "gitLogSearch" | "gitStagedSearch"
+			| "gitChangesSearch"
+			| "gitLogSearch"
+			| "gitStagedSearch"
+			| "gitGraphHiddenRefs"
 		>
 	>,
 ): void {
