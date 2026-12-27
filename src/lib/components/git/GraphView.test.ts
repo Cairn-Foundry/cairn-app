@@ -189,6 +189,27 @@ describe("GraphView", () => {
 			mount({ commits: [commit("root")] });
 			expect(dots()).toHaveLength(1);
 		});
+
+		/** The x of a row's commit dot, past the ring the current commit gets. */
+		const laneX = (rowIndex: number) =>
+			Number(
+				rows()
+					[rowIndex].querySelector(".graph-svg circle:last-of-type")
+					?.getAttribute("cx"),
+			);
+
+		it("keeps the checked-out branch in the first lane under a newer feature branch", () => {
+			mount({
+				commits: [
+					commit("f1", ["d1"], { refs: ["feature"] }),
+					commit("d2", ["d1"], { refs: ["HEAD -> develop"] }),
+					commit("d1"),
+				],
+				currentBranch: "develop",
+			});
+			expect(laneX(1)).toBeLessThan(laneX(0));
+			expect(laneX(2)).toBe(laneX(1));
+		});
 	});
 
 	describe("the ref chips", () => {
