@@ -34,6 +34,8 @@
    * reads as remote.
    */
   export let localBranches: string[] = [];
+  /** Whether the worktree shown may switch branch: only the base instance's may, an instance owns its own. */
+  export let canCheckout = false;
   export let currentBranch: string;
   export let instances: Instance[] = [];
   export let selectedHash = '';
@@ -42,7 +44,7 @@
   /** Reads a commit's message body for the hover card; without it the card shows the subject only. */
   export let fetchBody: ((hash: string) => Promise<string>) | null = null;
 
-  const dispatch = createEventDispatcher<{ switchInstance: Instance; createInstanceFromRef: string; selectCommit: GitGraphCommit; selectStash: number; branchAction: BranchRequest; loadMore: void; searchToggle: boolean; refresh: void; commitAction: { action: CommitAction; commit: GitGraphCommit } }>();
+  const dispatch = createEventDispatcher<{ switchInstance: Instance; createInstanceFromRef: string; selectCommit: GitGraphCommit; selectStash: number; branchAction: BranchRequest; checkout: string; loadMore: void; searchToggle: boolean; refresh: void; commitAction: { action: CommitAction; commit: GitGraphCommit } }>();
 
   let menuCommit: GitGraphCommit | null = null;
   let menuX = 0;
@@ -59,7 +61,14 @@
   /* Clicking a chip switches instance, so the destructive branch actions sit
      behind a right-click instead, the same gesture as the commit menu. A tag
      only offers to copy its name. */
-  let chipMenu: { x: number; y: number; branch: string; canRename: boolean; isTag: boolean } | null = null;
+  let chipMenu: { x: number; y: number; branch: string; canRename: boolean; isTag: boolean; checkoutTarget: string | null } | null = null;
+
+  /** The branch a chip checks out as: `origin/feat/x` becomes `feat/x`, which git creates tracking it. */
+  function checkoutTargetOf(chip: RefChip): string | null {
+    if (!canCheckout || (chip.kind !== 'local' && chip.kind !== 'remote')) return null;
+    const target = chip.kind === 'remote' ? chip.label.slice(chip.label.indexOf('/') + 1) : chip.label;
+    return target && target !== currentBranch ? target : null;
+  }
 
   function openChipMenu(e: MouseEvent, chip: RefChip) {
     e.preventDefault();
@@ -68,11 +77,18 @@
     menuCommit = null;
     chipMenu = {
       x: Math.min(e.clientX, window.innerWidth - 200),
-      y: Math.min(e.clientY, window.innerHeight - 110),
+      y: Math.min(e.clientY, window.innerHeight - 140),
       branch: chip.label,
       canRename: chip.kind !== 'remote',
       isTag: chip.kind === 'tag',
+      checkoutTarget: checkoutTargetOf(chip),
     };
+  }
+
+  function checkoutChip() {
+    const target = chipMenu?.checkoutTarget;
+    chipMenu = null;
+    if (target) dispatch('checkout', target);
   }
 
   function runChipAction(action: BranchRequest['action']) {
@@ -742,6 +758,12 @@
     style="left:{chipMenu.x}px; top:{chipMenu.y}px"
     use:clickOutside={() => (chipMenu = null)}
   >
+    {#if chipMenu.checkoutTarget}
+      <button role="menuitem" on:click={checkoutChip}>
+        <Icon name="branch" size={12}/>
+        {t('git.branchList.checkout')}
+      </button>
+    {/if}
     <button role="menuitem" on:click={copyChipName}>
       <Icon name="copy" size={12}/>
       {t('git.branchList.copyName')}

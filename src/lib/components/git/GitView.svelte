@@ -22,6 +22,7 @@
   import StashView from '#lib/components/git/StashView.svelte';
   import TagView from '#lib/components/git/TagView.svelte';
   import BranchView, { type BranchRequest } from '#lib/components/git/BranchView.svelte';
+  import BranchCheckout from '#lib/components/git/BranchCheckout.svelte';
   import GitBranchBar from '#lib/components/git/GitBranchBar.svelte';
   import MergeRebaseView from '#lib/components/git/MergeRebaseView.svelte';
   import GitignoreView from '#lib/components/git/GitignoreView.svelte';
@@ -71,7 +72,7 @@
     commitDraft,
   } from '#lib/stores/git';
   import type { CommitAction, GitGraphCommit, GitStash, ResetMode } from '#lib/services/git-service';
-  import { activeInstance, instances } from '#lib/stores/instance';
+  import { activeInstance, instances, isBaseInstance } from '#lib/stores/instance';
   import { openUrl } from '#lib/services/opener-service';
   import { capabilities } from '#lib/stores/integrations';
   import { getRemoteUrl, reportGitError } from '#lib/stores/git';
@@ -110,6 +111,7 @@
 
   $: state = $git;
   $: instance = $activeInstance;
+  let checkoutFlow: BranchCheckout;
   $: projectInstances = instance ? $instances.filter(i => i.projectId === instance.projectId) : [];
 
   type FileCard = {
@@ -1603,6 +1605,8 @@
   }
 </script>
 
+<BranchCheckout bind:this={checkoutFlow}/>
+
 {#if logMenu}
   <CommitMenu
     x={logMenu.x}
@@ -1960,6 +1964,7 @@
         stashes={state.graphStashes}
         localBranches={state.branches}
         currentBranch={state.currentBranch}
+        canCheckout={!!instance && isBaseInstance(instance.id)}
         instances={projectInstances}
         selectedHash={selectedCommit?.hash ?? ''}
         hasMore={state.graphHasMore}
@@ -1972,6 +1977,7 @@
         on:selectCommit={(e) => selectCommit(e.detail)}
         on:selectStash={(e) => openStashFromGraph(e.detail)}
         on:branchAction={(e) => openBranchAction(e.detail)}
+        on:checkout={(e) => checkoutFlow.checkout(e.detail)}
         on:refresh={() => refreshGraph()}
         on:commitAction={handleCommitAction}
       />
